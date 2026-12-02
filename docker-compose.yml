@@ -29,7 +29,14 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-ard}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ard}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET in .env setzen}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      TENANTS: ${TENANTS:-hk,bf}
+      TENANTS: ${TENANTS:-bf}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_BCC: ${SMTP_BCC:-}
     ports:
       # Nur auf diesem Rechner erreichbar. Für das Büro-Netz "0.0.0.0:3000:3000" eintragen,
       # für das Internet das Profil "https" (Caddy) benutzen.
@@ -67,7 +74,7 @@ services:
     depends_on:
       - app
     environment:
-      DOMAIN: ${DOMAIN:-app.ard-kugelstrahltechnik.de}
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"

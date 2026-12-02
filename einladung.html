@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Einladung zur Firmen-App</title>
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<style>
+:root{--bg:#eefaf3;--card:#fff;--fg:#0c2a1c;--muted:#4f6e5f;--line:#cfeadb;--accent:#0f7a4a;--warn:#fff4d6;--crit:#fde8e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:18px 14px 60px}
+h1{font:800 1.45rem/1.2 Sora,system-ui,sans-serif;margin:6px 0 4px}
+h2{font:700 1.05rem/1.3 Sora,system-ui,sans-serif;margin:0 0 8px}
+.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+details summary{cursor:pointer;font-weight:600;color:var(--accent);margin:4px 0}
+details p{margin:8px 0;font-size:.95rem}
+label.check{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px;border-radius:10px;background:#f3fbf6;font-weight:600}
+label.check input{width:24px;height:24px;flex:none;margin:0}
+.opt label.check{background:#f6f6f6;font-weight:500}
+.field{display:block;margin-top:12px}
+.field span{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+input[type=text],input[type=password]{width:100%;font:inherit;padding:12px;border:1px solid #b9d8c7;border-radius:10px;background:#fff}
+canvas{width:100%;height:180px;border:2px dashed #9cc3ae;border-radius:10px;background:#fff;touch-action:none;display:block}
+button{font:600 1rem Inter,system-ui,sans-serif;border-radius:12px;padding:14px 18px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;width:100%}
+button.sec{background:#fff;color:var(--accent);width:auto;padding:8px 14px;font-size:.9rem}
+button:disabled{opacity:.5}
+.err{color:#b42318;font-weight:600;min-height:1.4em;margin:10px 0}
+.notice{padding:12px 14px;border-radius:10px;background:var(--warn);margin:12px 0}
+.notice.crit{background:var(--crit)}
+.done{text-align:center}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:99px;background:#e2f3ea;color:var(--accent);margin-left:6px;vertical-align:middle}
+.badge.opt{background:#eee;color:#555}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"><p class="muted">Einladung wird geladen …</p></main>
+<script>
+(function(){
+"use strict";
+const app=document.getElementById('app');
+const token=(location.pathname.split('/').pop()||'').trim();
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,signed=false;
+
+function fail(msg){app.innerHTML=`<h1>Einladung</h1><div class="notice crit">${esc(msg)}</div><p class="muted">Bei Fragen bitte im Büro melden.</p>`}
+
+fetch('/api/einladung/'+encodeURIComponent(token)).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Link ungültig.');return j})
+  .then(j=>{D=j;show()}).catch(e=>fail(e.message));
+
+function show(){
+  const pf=D.texte.filter(t=>t.pflicht),fr=D.texte.filter(t=>!t.pflicht);
+  const sec=t=>`<section class="card${t.pflicht?'':' opt'}">
+      <h2>${esc(t.titel)} <span class="badge${t.pflicht?'':' opt'}">${t.pflicht?'Pflicht':'freiwillig'}</span></h2>
+      <details${t.pflicht?' open':''}><summary>Text ${t.pflicht?'':'anzeigen'}</summary>${t.absaetze.map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}</details>
+      <label class="check"><input type="checkbox" data-id="${esc(t.id)}"> <span>${esc(t.bestaetigung)}</span></label>
+    </section>`;
+  app.innerHTML=`<h1>Willkommen, ${esc(D.name.split(' ')[0])}!</h1>
+    <p class="muted">${esc(D.firma)} lädt dich zur Firmen-App ein${D.funktion?' ('+esc(D.funktion)+')':''}. Bevor dein Zugang freigeschaltet wird, lies bitte die folgenden Punkte und bestätige sie. Das dauert etwa 10 Minuten. Der Link gilt bis ${new Date(D.gueltigBis).toLocaleDateString('de-DE')}.</p>
+    ${pf.map(sec).join('')}
+    <h2 style="margin-top:24px">Freiwillige Einwilligungen</h2>
+    <p class="muted" style="margin-top:0">Du kannst sie ablehnen, dir entsteht dadurch kein Nachteil. Ein Widerruf ist jederzeit möglich.</p>
+    ${fr.map(sec).join('')}
+    <section class="card">
+      <h2>Dein Passwort für die App</h2>
+      <p class="muted" style="margin:0">Anmeldename ist dein Name: <b>${esc(D.name)}</b>. Wähle ein Passwort mit mindestens 10 Zeichen, das du nur hier benutzt.</p>
+      <label class="field"><span>Passwort</span><input type="password" id="pw1" autocomplete="new-password" minlength="10"></label>
+      <label class="field"><span>Passwort wiederholen</span><input type="password" id="pw2" autocomplete="new-password" minlength="10"></label>
+    </section>
+    <section class="card">
+      <h2>Unterschrift</h2>
+      <label class="field"><span>Vor- und Nachname eintippen</span><input type="text" id="uname" autocomplete="name" placeholder="${esc(D.name)}"></label>
+      <div class="field"><span>Mit dem Finger unterschreiben</span><canvas id="sig" aria-label="Unterschriftenfeld"></canvas></div>
+      <p style="margin:8px 0 0"><button class="sec" type="button" id="clear">Unterschrift löschen</button></p>
+      <p class="muted" style="font-size:.85rem">Mit dem Absenden bestätige ich die angekreuzten Punkte. Gespeichert werden Datum, Uhrzeit, IP-Adresse, Gerätetyp und die gelesene Textfassung als Nachweis. Eine Kopie bekommst du per E-Mail, falls eine Adresse hinterlegt ist; im Büro kannst du sie jederzeit anfordern.</p>
+    </section>
+    <div class="err" id="err" role="alert"></div>
+    <button type="button" id="send">Bestätigen und Zugang freischalten</button>`;
+  pad();
+  document.getElementById('send').onclick=send;
+}
+
+function pad(){
+  const c=document.getElementById('sig'),ctx=c.getContext('2d');
+  const fit=()=>{const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0c2a1c';signed=false};
+  fit();window.addEventListener('resize',()=>{if(!signed)fit()});
+  let down=false,len=0;
+  const pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  c.addEventListener('pointerdown',e=>{down=true;c.setPointerCapture(e.pointerId);const [x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y)});
+  c.addEventListener('pointermove',e=>{if(!down)return;const [x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke();len++;if(len>25)signed=true});
+  const up=()=>{down=false};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  document.getElementById('clear').onclick=()=>{ctx.clearRect(0,0,c.width,c.height);signed=false;len=0};
+}
+
+async function send(){
+  const err=document.getElementById('err'),btn=document.getElementById('send');err.textContent='';
+  const best={};document.querySelectorAll('input[type=checkbox][data-id]').forEach(i=>{best[i.dataset.id]=i.checked});
+  const miss=D.texte.filter(t=>t.pflicht&&!best[t.id]);
+  if(miss.length){err.textContent='Bitte noch bestätigen: '+miss.map(t=>t.titel).join(', ');return}
+  const p1=document.getElementById('pw1').value,p2=document.getElementById('pw2').value;
+  if(p1.length<10){err.textContent='Das Passwort braucht mindestens 10 Zeichen.';return}
+  if(p1!==p2){err.textContent='Die beiden Passwörter sind nicht gleich.';return}
+  const un=document.getElementById('uname').value.trim().replace(/\s+/g,' ');
+  if(un.toLowerCase()!==D.name.toLowerCase()){err.textContent='Bitte deinen Namen genau so eintippen: '+D.name;return}
+  if(!signed){err.textContent='Bitte im Feld mit dem Finger unterschreiben.';return}
+  btn.disabled=true;btn.textContent='Wird gespeichert …';
+  try{
+    const r=await fetch('/api/einladung/'+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({version:D.version,bestaetigt:best,unterschriftName:un,unterschriftBild:document.getElementById('sig').toDataURL('image/png'),passwort:p1})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Speichern fehlgeschlagen.');
+    app.innerHTML=`<div class="card done"><h1>Fertig, danke!</h1><p>Dein Zugang ist freigeschaltet.</p><p>Anmeldename: <b>${esc(j.name)}</b><br>Passwort: das eben gewählte.</p><p><a href="/" style="display:inline-block;margin-top:8px;padding:12px 18px;border-radius:12px;background:#0f7a4a;color:#fff;text-decoration:none;font-weight:600">Zur App</a></p><p class="muted" style="font-size:.85rem">Tipp: In der App über „Teilen“ → „Zum Home-Bildschirm“ als Symbol ablegen.</p></div>`;
+  }catch(e){err.textContent=e.message;btn.disabled=false;btn.textContent='Bestätigen und Zugang freischalten'}
+}
+})();
+</script>
+</body>
+</html>
