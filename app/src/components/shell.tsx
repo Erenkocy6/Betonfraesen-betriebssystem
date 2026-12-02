@@ -1,10 +1,12 @@
 import * as React from 'react'
 import { Command } from 'cmdk'
 import * as D from '@radix-ui/react-dialog'
-import { Menu as MenuIcon, Search, Moon, Sun, LogOut, ExternalLink, Cloud, CloudOff, Loader2, Check, AlertTriangle, Scale, ShieldCheck, LayoutGrid, ChevronsUpDown } from 'lucide-react'
+import { Menu as MenuIcon, Search, Moon, Sun, LogOut, Cloud, CloudOff, Loader2, Check, AlertTriangle, Scale, ShieldCheck, LayoutGrid, ChevronsUpDown, LayoutDashboard, FileText, CalendarRange, Receipt } from 'lucide-react'
 import { NAV, ALL, type NavItem } from '@/core/nav'
-import { go, classic, useRoute } from '@/core/router'
+import { go, useRoute } from '@/core/router'
+import { ClassicFrame, postToFrames } from './frame'
 import { useStore, logout } from '@/core/store'
+import type { Any } from '@/core/helpers'
 import { allowedFor, kName, firmaOf } from '@/core/helpers'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
@@ -17,15 +19,27 @@ export function useRolle() {
   return ((S.users || [])[0] || {}).rolle || 'Geschäftsführung'
 }
 
-function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+/* Zähler im Menü: was auf einen wartet */
+function navCounts(S: Any): Record<string, number> {
+  const fragen = (S.baustellen || []).reduce((a: number, b: Any) => a + (b.team || []).filter((x: Any) => x.status === 'frage').length, 0)
+  return {
+    post: (S.mails || []).filter((m: Any) => m.status === 'neu').length,
+    freigaben: (S.outbox || []).filter((o: Any) => o.status === 'offen').length,
+    planung: fragen,
+    belege: (S.belege || []).filter((x: Any) => x.status === 'eingang').length,
+    lager: ((S.lager || {}).artikel || []).filter((a: Any) => a.bestand < a.min && !a.bestellt).length,
+    kunden: (S.kunden || []).filter((c: Any) => !c.geprueft).length,
+  }
+}
+
+function NavLink({ item, active, count, onNavigate }: { item: NavItem; active: boolean; count?: number; onNavigate?: () => void }) {
   const Icon = item.icon
-  const cls = cn('group flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
-    active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground')
-  const inner = <><Icon className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} /><span className="truncate">{item.label}</span>
-    {!item.native && <ExternalLink className="ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-60" aria-label="öffnet die klassische Ansicht" />}</>
-  return item.native
-    ? <a href={'#/' + item.key} onClick={onNavigate} className={cls} aria-current={active ? 'page' : undefined}>{inner}</a>
-    : <a href={classic(item.key)} className={cls} title={item.desc + ' (klassische Ansicht)'}>{inner}</a>
+  return <a href={'#/' + item.key} onClick={onNavigate} aria-current={active ? 'page' : undefined} title={item.desc}
+    className={cn('group flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+      active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground')}>
+    <Icon className={cn('size-4 shrink-0', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} /><span className="truncate">{item.label}</span>
+    {!!count && <span className={cn('ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium tabular leading-5', active ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary')} aria-label={count + ' offen'}>{count > 99 ? '99+' : count}</span>}
+  </a>
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -33,7 +47,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const rolle = useRolle()
   const { S } = useStore()
   const F = firmaOf(S)
-  const cur = page === 'vorgang' ? 'vorgaenge' : page
+  const cur = curKey(page)
+  const counts = navCounts(S)
   return <div className="flex h-full flex-col">
     <a href="#/uebersicht" onClick={onNavigate} className="flex h-14 items-center gap-2.5 px-4 outline-none">
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm"><LayoutGrid className="size-4" /></span>
@@ -45,12 +60,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         if (!items.length) return null
         return <div key={g.group} className="mt-4 first:mt-1">
           <div className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">{g.group}</div>
-          <div className="grid gap-0.5">{items.map(i => <NavLink key={i.key} item={i} active={cur === i.key} onNavigate={onNavigate} />)}</div>
+          <div className="grid gap-0.5">{items.map(i => <NavLink key={i.key} item={i} active={cur === i.key} count={counts[i.key]} onNavigate={onNavigate} />)}</div>
         </div>
       })}
     </nav>
     <div className="border-t border-sidebar-border p-3 text-[11px] text-muted-foreground">
-      <a className="hover:text-foreground" href="/impressum">Impressum</a> · <a className="hover:text-foreground" href="/datenschutz">Datenschutz</a> · <a className="hover:text-foreground" href={classic()}>Klassische Ansicht</a>
+      <a className="hover:text-foreground" href="/impressum">Impressum</a> · <a className="hover:text-foreground" href="/datenschutz">Datenschutz</a>
     </div>
   </div>
 }
@@ -69,7 +84,7 @@ function SyncIndicator() {
 
 function useTheme() {
   const [dark, setDark] = React.useState(() => document.documentElement.classList.contains('dark'))
-  const toggle = () => { const d = !dark; setDark(d); document.documentElement.classList.toggle('dark', d); try { localStorage.setItem('bf-theme', d ? 'dark' : 'light') } catch { /* egal */ } }
+  const toggle = () => { const d = !dark; setDark(d); document.documentElement.classList.toggle('dark', d); postToFrames({ typ: 'theme', dark: d }); try { localStorage.setItem('bf-theme', d ? 'dark' : 'light') } catch { /* egal */ } }
   return { dark, toggle }
 }
 
@@ -84,7 +99,6 @@ function UserMenu() {
     <MenuContent className="w-60">
       <MenuLabel>Angemeldet als {name}</MenuLabel>
       <MenuSeparator />
-      <MenuItem onSelect={() => { location.href = classic() }}><ExternalLink />Klassische Ansicht</MenuItem>
       <MenuItem onSelect={() => { location.href = '/impressum' }}><Scale />Impressum</MenuItem>
       <MenuItem onSelect={() => { location.href = '/datenschutz' }}><ShieldCheck />Datenschutz</MenuItem>
       {session.on && session.user && <><MenuSeparator /><MenuItem onSelect={() => logout()} className="text-destructive data-[highlighted]:text-destructive"><LogOut className="!text-destructive" />Abmelden</MenuItem></>}
@@ -111,7 +125,7 @@ function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (b: boolean) =
           <Command.List className="max-h-[60vh] overflow-y-auto p-2">
             <Command.Empty className="py-8 text-center text-sm text-muted-foreground">Nichts gefunden.</Command.Empty>
             <Command.Group heading="Seiten">
-              {ALL.filter(i => allowedFor(rolle, i.key)).map(i => <Command.Item key={i.key} value={'seite ' + i.label + ' ' + i.desc} className={item} onSelect={() => run(() => i.native ? go(i.key) : (location.href = classic(i.key)))}><i.icon />{i.label}<span className="ml-auto text-xs text-muted-foreground">{i.native ? i.desc : 'klassisch'}</span></Command.Item>)}
+              {ALL.filter(i => allowedFor(rolle, i.key)).map(i => <Command.Item key={i.key} value={'seite ' + i.label + ' ' + i.desc} className={item} onSelect={() => run(() => go(i.key))}><i.icon />{i.label}<span className="ml-auto text-xs text-muted-foreground">{i.desc}</span></Command.Item>)}
             </Command.Group>
             {allowedFor(rolle, 'vorgaenge') && (S.vorgaenge || []).length > 0 && <Command.Group heading="Vorgänge">
               {(S.vorgaenge || []).slice(-60).reverse().map((v: any) => <Command.Item key={v.id} value={'vorgang ' + v.id + ' ' + kName(v.kunde) + ' ' + (v.titel || '')} className={item} onSelect={() => run(() => go('vorgang', v.id))}><span className="font-mono text-xs text-muted-foreground">{v.id}</span><span className="truncate">{kName(v.kunde)}{v.titel ? ' · ' + v.titel : ''}</span></Command.Item>)}
@@ -128,7 +142,34 @@ function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (b: boolean) =
   </D.Root>
 }
 
-export function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+/* Welcher Menüpunkt gehört zur Seite (Unterseiten wie ein einzelner Vorgang oder Einsatz) */
+export const curKey = (page: string) => ({ vorgang: 'vorgaenge', bearbeiten: 'vorgaenge', baustelle: 'planung', neuerEinsatz: 'planung' } as Record<string, string>)[page] || page
+
+/* Leiste unten auf dem Handy, wie in einer App: die vier wichtigsten Bereiche und „Menü“ */
+function TabBar({ onMenu }: { onMenu: () => void }) {
+  const { page } = useRoute()
+  const rolle = useRolle()
+  const { S } = useStore()
+  const counts = navCounts(S)
+  const cur = curKey(page)
+  const tabs = ([['uebersicht', 'Start', LayoutDashboard], ['vorgaenge', 'Vorgänge', FileText], ['planung', 'Planung', CalendarRange], ['belege', 'Belege', Receipt]] as const).filter(([k]) => allowedFor(rolle, k))
+  const inTabs = tabs.some(([k]) => k === cur)
+  const cls = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent'
+  return <nav aria-label="Schnellzugriff" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden">
+    <div className="mx-auto flex h-16 max-w-lg">
+      {tabs.map(([k, l, Icon]) => <a key={k} href={'#/' + k} aria-current={cur === k ? 'page' : undefined} className={cn(cls, cur === k ? 'text-primary' : 'text-muted-foreground')}>
+        <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', cur === k && 'bg-primary/12')}><Icon className="size-5" /></span>{l}
+        {!!counts[k] && <span className="absolute left-1/2 top-1.5 ml-2 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 text-primary-foreground">{counts[k]}</span>}
+      </a>)}
+      <button onClick={onMenu} className={cn(cls, 'cursor-pointer', !inTabs ? 'text-primary' : 'text-muted-foreground')} aria-label="Alle Bereiche">
+        <span className={cn('flex h-7 w-12 items-center justify-center rounded-full', !inTabs && 'bg-primary/12')}><MenuIcon className="size-5" /></span>Menü
+      </button>
+    </div>
+  </nav>
+}
+
+export type FrameState = { target: { view: string; id: string }; active: boolean } | null
+export function Shell({ title, children, frame }: { title: string; children: React.ReactNode; frame?: FrameState }) {
   const [mobile, setMobile] = React.useState(false)
   const [cmd, setCmd] = React.useState(false)
   const { dark, toggle } = useTheme()
@@ -150,8 +191,10 @@ export function Shell({ title, children }: { title: string; children: React.Reac
           <UserMenu />
         </div>
       </header>
-      <main id="inhalt" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      {frame && <ClassicFrame target={frame.target} active={frame.active} title={title} />}
+      {!frame?.active && <main id="inhalt" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>}
     </div>
+    <TabBar onMenu={() => setMobile(true)} />
     <CommandMenu open={cmd} setOpen={setCmd} />
   </div>
 }

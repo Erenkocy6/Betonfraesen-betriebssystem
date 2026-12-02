@@ -103,4 +103,17 @@ export async function push() {
   busy = false
   if (again) { again = false; queue() }
 }
-if (typeof window !== 'undefined') window.addEventListener('online', () => { if (session.on && session.user) push() })
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { if (session.on && session.user) push() })
+  /* Änderungen aus einem eingebetteten Bereich oder einem zweiten Tab übernehmen (gleicher Browser-Speicher) */
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY || !e.newValue) return
+    try { S = migrate(JSON.parse(e.newValue)); emit() } catch { /* unvollständig geschrieben: beim nächsten Mal */ }
+  })
+}
+/* Statusmeldung des eingebetteten Bereichs („gespeichert 12:03“, „offline …“) in die Anzeige oben übernehmen */
+export function frameSync(text: string) {
+  const t = String(text || '')
+  const st: Sync['status'] | null = /^Fehler/.test(t) ? 'error' : /offline/.test(t) ? 'offline' : /zusammengeführt|Kollege/.test(t) ? 'merged' : /gespeichert/.test(t) ? 'saved' : /speichert|lädt|erste/.test(t) ? 'saving' : null
+  if (st) setSync({ status: st, at: Date.now(), msg: st === 'error' || st === 'merged' ? t : undefined })
+}

@@ -1,6 +1,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Betonfräsen Datenmanagement</title>
+<title>Betonfräsen</title>
+<meta name="theme-color" content="#f9fbfa">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Betonfräsen">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
@@ -428,11 +434,132 @@ h1,h2,h3{letter-spacing:-.015em}
 .themebtn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:var(--steel-fg);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:.85rem}
 .themebtn:hover{background:rgba(255,255,255,.16)}
 @media (max-width:560px){.themebtn span{display:none}.themebtn{padding:7px}}
+
+/* ---------- Neues Design (wie die App): ruhige Flächen, feine Linien, gleiche Farben, Schriften und Rundungen ---------- */
+:root{
+  --bg:oklch(0.985 0.003 160); --surface:oklch(1 0 0); --surface-2:oklch(0.97 0.005 160); --fg:oklch(0.2 0.02 160); --muted:oklch(0.5 0.02 160); --line:oklch(0.91 0.008 160); --input:oklch(0.88 0.01 160);
+  --accent:oklch(0.5 0.12 158); --accent-soft:oklch(0.95 0.025 158); --accent-fg:oklch(0.99 0.01 160);
+  --steel:oklch(0.27 0.045 160); --steel-fg:oklch(0.97 0.01 160); --steel-muted:oklch(0.8 0.03 160);
+  --crit:oklch(0.55 0.2 27); --crit-soft:oklch(0.96 0.025 25); --warn:oklch(0.52 0.12 70); --warn-soft:oklch(0.97 0.05 90);
+  --tile-acc:oklch(0.27 0.045 160);
+  --ring:color-mix(in oklab,var(--accent) 28%,transparent); --shadow:0 1px 2px rgb(16 32 24/.05);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:oklch(0.17 0.012 165); --surface:oklch(0.205 0.014 165); --surface-2:oklch(0.245 0.013 165); --fg:oklch(0.95 0.008 160); --muted:oklch(0.7 0.015 160); --line:oklch(0.3 0.014 165); --input:oklch(0.34 0.016 165);
+  --accent:oklch(0.7 0.14 155); --accent-soft:oklch(0.28 0.035 158); --accent-fg:oklch(0.18 0.03 160);
+  --steel:oklch(0.22 0.025 160); --steel-fg:oklch(0.95 0.01 160); --steel-muted:oklch(0.75 0.03 160);
+  --crit:oklch(0.7 0.17 25); --crit-soft:oklch(0.3 0.06 25); --warn:oklch(0.82 0.13 85); --warn-soft:oklch(0.3 0.05 85); --tile-acc:oklch(0.35 0.06 160); --shadow:none}}
+:root[data-theme="dark"]{
+  --bg:oklch(0.17 0.012 165); --surface:oklch(0.205 0.014 165); --surface-2:oklch(0.245 0.013 165); --fg:oklch(0.95 0.008 160); --muted:oklch(0.7 0.015 160); --line:oklch(0.3 0.014 165); --input:oklch(0.34 0.016 165);
+  --accent:oklch(0.7 0.14 155); --accent-soft:oklch(0.28 0.035 158); --accent-fg:oklch(0.18 0.03 160);
+  --steel:oklch(0.22 0.025 160); --steel-fg:oklch(0.95 0.01 160); --steel-muted:oklch(0.75 0.03 160);
+  --crit:oklch(0.7 0.17 25); --crit-soft:oklch(0.3 0.06 25); --warn:oklch(0.82 0.13 85); --warn-soft:oklch(0.3 0.05 85); --tile-acc:oklch(0.35 0.06 160); --shadow:none}
+body{font-size:14.5px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+h1,h2,h3{font-weight:600;letter-spacing:-.02em}
+.pagehead h2,.hello h2{font-size:1.6rem;font-weight:600}
+.pagehead{align-items:flex-end}
+.label{font-size:.7rem;font-weight:500;letter-spacing:.06em}
+/* Knöpfe */
+.btn{border-radius:8px;min-height:36px;padding:7px 14px;font-weight:500;font-size:.875rem;line-height:1.3;border-color:var(--line);box-shadow:var(--shadow);justify-content:center;transition:background .15s,border-color .15s,filter .15s,box-shadow .15s}
+.btn:hover{background:var(--surface-2);border-color:var(--input)}
+.btn.primary{box-shadow:0 1px 2px rgb(16 60 40/.15)}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.08)}
+.btn.danger{background:var(--crit);border-color:var(--crit)}
+.btn.small{min-height:30px;padding:4px 10px;font-size:.8125rem}
+.btn.ghost{box-shadow:none;border-color:transparent}.btn.ghost:hover{background:var(--surface-2)}
+.btn:focus-visible,.linkbtn:focus-visible,.filters button:focus-visible,.tabs button:focus-visible,.folder:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.linkbtn{font-weight:500}
+.linkbtn:hover{text-decoration:underline;text-underline-offset:3px}
+/* Flächen */
+.panel,.formcard,.success{border-radius:14px;box-shadow:var(--shadow)}
+.panel{padding:20px}
+.panel h3,.panelhead h3{font-size:1rem;font-weight:600}
+.svc,.spec,.attn button,.pipeline,.board,.mlist,.folder,.rc,.acard,.side{border-radius:12px}
+.attn button,.folder,.rc{box-shadow:var(--shadow);transition:border-color .15s,background .15s}
+.attn button:hover,.folder:hover{border-color:color-mix(in oklab,var(--accent) 40%,var(--line));background:color-mix(in oklab,var(--accent-soft) 40%,var(--surface))}
+.attn .n,.pipeline .n,.kpi .v{font-weight:600}
+/* Eingaben */
+.field input,.field select,.field textarea,.inrow input:not([type="checkbox"]):not([type="radio"]),.sim input,.search,.aibar input,.postable input,.postable select,.out textarea,.chatin textarea,select,input[type="date"],input[type="time"],input[type="number"]{border:1px solid var(--input);background:var(--surface);border-radius:8px;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+.field input,.field select,.inrow input:not([type="checkbox"]):not([type="radio"]),.search,.aibar input{min-height:36px;padding:7px 11px}
+.postable input,.postable select{border-radius:6px}
+.field input:focus,.field select:focus,.field textarea:focus,.inrow input:focus,.sim input:focus,.search:focus,.aibar input:focus,.postable input:focus,.postable select:focus,.out textarea:focus,.chatin textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.field label,.field .flabel{font-weight:500;font-size:.85rem}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--accent);width:16px;height:16px}
+legend{font-weight:600}
+.seg{border-radius:10px;background:var(--surface-2);padding:3px;gap:3px;border-color:var(--line)}
+.seg label{border-radius:7px;padding:6px 14px;font-weight:500}
+.seg label:has(input:checked){background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.1)}
+/* Status, Hinweise, Tabellen */
+.pill{border-radius:6px;font-weight:500;padding:2px 8px;font-size:.75rem}
+.pill::before{width:5px;height:5px}
+.chip{border-radius:6px;font-weight:500}
+.notice{border:1px solid color-mix(in oklab,var(--info) 28%,transparent);border-radius:10px;padding:12px 14px}
+.notice.warn{border-color:color-mix(in oklab,var(--warn) 35%,transparent)}
+.notice.crit{border-color:color-mix(in oklab,var(--crit) 30%,transparent)}
+.notice.ok{border-color:color-mix(in oklab,var(--ok) 30%,transparent)}
+.notice b{font-weight:600}
+.ki{border-radius:12px;border-color:color-mix(in oklab,var(--info) 30%,transparent)}
+th{text-transform:none;letter-spacing:0;font-size:.75rem;font-weight:500;background:var(--surface-2);white-space:nowrap}
+th:first-child{border-top-left-radius:8px}th:last-child{border-top-right-radius:8px}
+th,td{padding:10px 12px}
+tbody tr:last-child td{border-bottom:0}
+td.mono,td .mono,td.num{white-space:nowrap}
+tbody tr.click:hover,tbody tr:hover{background:color-mix(in oklab,var(--surface-2) 70%,transparent)}
+.filters button{border-radius:999px;font-weight:500;padding:5px 12px;transition:background .15s,border-color .15s}
+.filters button:hover{border-color:var(--input);color:var(--fg)}
+.filters button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.tabs{border:0;background:var(--surface-2);border-radius:10px;padding:4px;gap:2px;margin:0 0 18px;width:max-content;max-width:100%}
+.tabs button{border:0;border-radius:7px;padding:6px 12px;font-weight:500;border-bottom:0}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.1)}
+.apptabs button{font-weight:500}
+.stepper li.cur{font-weight:600}
+.paperbox{border-radius:12px}
+.thread,.chat,.mailbody{border-radius:10px}
+.bub{border-radius:12px}
+.sugg button{font-weight:500}
+.sugg button:hover{background:var(--surface-2)}
+.blk{border-radius:6px;font-weight:500}
+.mlist button[aria-current="true"]{background:var(--accent-soft)}
+.side button{font-weight:500}
+.side button[aria-current="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.side button[aria-current="true"] .count{background:var(--accent);color:var(--accent-fg)}
+.ampel button{border-radius:16px}
+.ampel b{font-weight:700}
+.hello h2{font-weight:600}
+/* Kopfzeile (Mitarbeiter-App, Kundenseite) im App-Stil: hell, unscharfer Hintergrund */
+body::before{background:var(--surface)}
+.topbar{background:color-mix(in oklab,var(--surface) 88%,transparent);color:var(--fg);border-bottom:1px solid var(--line);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px)}
+.brand{font-weight:600;font-size:1rem}
+.brand small{color:var(--muted)}
+.shot{width:30px;height:30px;border-radius:9px;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E") center/16px no-repeat;box-shadow:0 1px 2px rgb(16 60 40/.2)}
+.tenant{background:var(--surface);color:var(--fg);border:1px solid var(--input)}
+.switch{background:var(--surface-2);border:1px solid var(--line);border-radius:10px}
+.switch button{color:var(--muted);border-radius:7px;font-weight:500}
+.switch button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.1)}
+.themebtn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;font-weight:500}
+.themebtn:hover{background:var(--surface-2)}
+.phone{border-color:var(--steel);border-radius:36px}
+.phead{font-weight:600}
+.toast{border-radius:10px}
+.sitefoot{background:var(--steel)}
+@media (max-width:560px){.pagehead h2,.hello h2{font-size:1.4rem}.panel{padding:16px}.btn{min-height:40px}.btn.small{min-height:34px}}
+/* Eingebettet in die App: Kopfzeile, Menü und Statusanzeige übernimmt die App */
+html.embed .topbar,html.embed .side,html.embed #srvbadge,html.embed body::before{display:none!important}
+html.embed body{margin:0;background:var(--bg)}
+html.embed .wrap{max-width:1280px;padding-left:16px;padding-right:16px}
+html.embed .portal{display:block;padding-block:20px 48px}
+html.embed .main{gap:20px}
+@media (min-width:640px){html.embed .wrap{padding-left:24px;padding-right:24px}html.embed .portal{padding-block:24px 56px}}
+@media (min-width:1024px){html.embed .wrap{padding-left:32px;padding-right:32px}html.embed .portal{padding-block:32px 64px}}
 </style>
 
+<script>
+/* In der App eingebettet (iframe mit ?embed=1): Kopfzeile und Menü ausblenden, Farbmodus der App übernehmen */
+(function(){try{if(window.top!==window&&/[?&]embed=1/.test(location.search)){var r=document.documentElement;r.classList.add('embed');var t=localStorage.getItem('bf-theme');if(t==='dark'||t==='light')r.setAttribute('data-theme',t)}}catch(e){}})();
+</script>
 <header class="topbar">
   <div class="wrap">
-    <div class="brand"><span class="shot" aria-hidden="true"></span>Betonfräsen <small>Datenmanagement · Prototyp</small></div>
+    <div class="brand"><span class="shot" aria-hidden="true"></span>Betonfräsen <small>Betriebssystem</small></div>
     <select class="tenant" id="tenant" aria-label="Firma (Mandant) wählen"></select>
     <div class="switch" role="group" aria-label="Ansicht wählen">
       <button type="button" data-act="mode" data-v="kundenseite" id="sw-kundenseite">Kundenseite</button>
@@ -444,10 +571,10 @@ h1,h2,h3{letter-spacing:-.015em}
 </header>
 <script>
 /* Dunkelmodus-Taste: Automatisch (wie das Gerät) → Dunkel → Hell */
-(function(){const K='betonfraesen-theme',ICON={auto:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',dark:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',light:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>'},TXT={auto:'Automatisch',dark:'Dunkel',light:'Hell'};
+(function(){const K='bf-theme',ICON={auto:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',dark:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',light:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>'},TXT={auto:'Automatisch',dark:'Dunkel',light:'Hell'};
   let m='auto';try{m=localStorage.getItem(K)||'auto'}catch(e){}
   const apply=()=>{const r=document.documentElement;if(m==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',m);const b=document.getElementById('theme-btn');if(b){b.innerHTML=ICON[m]+'<span>'+TXT[m]+'</span>';b.title='Farbmodus: '+TXT[m]+' (tippen zum Wechseln)'}};
-  apply();document.getElementById('theme-btn').addEventListener('click',()=>{m=m==='auto'?'dark':m==='dark'?'light':'auto';try{localStorage.setItem(K,m)}catch(e){}apply()})})();
+  if(document.documentElement.classList.contains('embed'))return;apply();document.getElementById('theme-btn').addEventListener('click',()=>{m=m==='auto'?'dark':m==='dark'?'light':'auto';try{if(m==='auto')localStorage.removeItem(K);else localStorage.setItem(K,m)}catch(e){}apply()})})();
 </script>
 <main id="app"></main>
 
@@ -707,6 +834,7 @@ function emptyState(){return {settings:Object.assign({},DEF_SET),counter:{V:0,AN
 function migrate(){S.settings=Object.assign({},DEF_SET,S.settings||{});applyFirma();S.users=S.users||seedUsers();if(FIRMA.id==='hk'&&!S.users.some(u=>u.id==='uF'))S.users.unshift({id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'});
   ['termine','reklamationen','bestellungen','ausschreibungen','posts'].forEach(k=>{S[k]=S[k]||[]});if(!S.textbausteine)S.textbausteine=DEF_BAUSTEINE.slice()}
 function init(fresh,sample){S=fresh?null:load();if(!S||!S.mails){if(sample){S=seed();seedAfter()}else S=emptyState()}migrate();save()}
+const EMBED=document.documentElement.classList.contains('embed');
 const ui={mode:'buero',view:'uebersicht',id:null,doc:null,filter:'alle',submitted:null,fotos:[],resetArmed:false,payErr:'',payArt:'Überweisung',bs:null,ordner:'alle',belegForm:false,abwForm:false,belegImg:null,mail:null,mailForm:false,lagerForm:false,appMid:'m7',appTab:'einsaetze',appToast:'',appImg:null,outFocus:null,chat:[],belegFile:null,user:'uF',ofold:null,osel:{},otext:''};
 
 /* ---------- Helfer ---------- */
@@ -1771,7 +1899,7 @@ function renderPortal(){
       const btn=([k,t,c])=>`<button data-act="nav" data-v="${k}" aria-current="${cur(k)}">${t}${c?`<span class="count">${c}</span>`:''}</button>`;
       const grp=NAV_GROUPS.map(([g,ks])=>{const its=ks.filter(k=>byK[k]&&allowed(k));return its.length?`<div class="navgrp" role="group" aria-label="${esc(g)}"><span class="navh">${esc(g)}</span>${its.map(k=>btn(byK[k])).join('')}</div>`:''}).join('');
       return `<button class="navtoggle" type="button" data-act="tog" data-v="navOpen" aria-expanded="${!!ui.navOpen}"><span>☰ Menü</span><b>${esc(curT)}</b></button><div class="navlist${ui.navOpen?' open':''}">${grp}</div>`})()}
-    <hr>${SRV.on?`<p class="note"><a href="neu/${ui.view==='vorgang'&&ui.id?'#/vorgang/'+encodeURIComponent(ui.id):['uebersicht','vorgaenge','kunden','mitarbeiter','belege','einstellungen'].includes(ui.view)?'#/'+ui.view:''}">✨ Neue Oberfläche ausprobieren</a></p>`:''}<p class="note">${SRV.on?'Gespeichert auf dem Server, für alle Kollegen gleich.':'Alle Daten bleiben nur in diesem Browser.'}</p></nav>`;
+    <hr>${SRV.on?`<p class="note"><a href="./">Zur App</a></p>`:''}<p class="note">${SRV.on?'Gespeichert auf dem Server, für alle Kollegen gleich.':'Alle Daten bleiben nur in diesem Browser.'}</p></nav>`;
   const V={uebersicht:viewOverview,assistent:viewAssistent,post:viewPost,freigaben:viewFreigaben,vorgaenge:viewList,vorgang:()=>viewVorgang(byId(ui.id)),planung:viewPlanung,baustelle:()=>viewBaustelle(BS(ui.bs)),neuerEinsatz:viewNeuerEinsatz,belege:viewBelege,lager:viewLager,buchhaltung:viewBuchhaltung,mitarbeiter:viewMitarbeiter,kunden:viewKunden,sicherung:viewSicherung,ordner:viewOrdner,maschinen:viewMaschinen,vertrieb:viewVertrieb,hotels:viewHotels,fuhrpark:viewFuhrpark,werkstatt:viewWerkstatt,sicherheit:viewSicherheit,einkauf:viewEinkauf,ausschreibungen:viewAusschreibungen,instagram:viewInstagram,einstellungen:viewSettings};
   return `<div class="wrap"><div class="portal">${side}<div class="main">${(V[ui.view]||viewOverview)()}</div></div></div>`;
 }
@@ -2773,9 +2901,10 @@ function render(){
   document.getElementById('app').innerHTML=ui.mode==='kundenseite'?renderSite():ui.mode==='app'?renderApp():renderPortal();
   if(ui.mode==='kundenseite')syncFirma();
   initSig();
+  embedReport();
 }
 function syncFirma(){const w=document.getElementById('wrap-firma');const p=document.getElementById('f-typ-privat');if(w&&p)w.hidden=p.checked}
-function setMode(m){if(isWorker())m='app';ui.mode=m;try{history.replaceState(null,'','#'+m)}catch(e){}render();window.scrollTo(0,0)}
+function setMode(m){if(isWorker())m='app';if(m==='buero'&&!EMBED&&/^https?:$/.test(location.protocol)){location.href='./';return}ui.mode=m;try{history.replaceState(null,'','#'+m)}catch(e){}render();window.scrollTo(0,0)}
 function go(view){ui.view=view;ui.mode='buero';render();window.scrollTo(0,0)}
 function openV(id,doc){ui.id=id;ui.view='vorgang';ui.doc=doc||null;ui.payErr='';ui.mode='buero';render();if(doc){const el=document.getElementById('docs');if(el)el.scrollIntoView();else window.scrollTo(0,0)}else window.scrollTo(0,0)}
 function shrink(file,max,cb){const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.7))};img.src=r.result};r.readAsDataURL(file)}
@@ -3215,17 +3344,41 @@ document.addEventListener('submit',e=>{
 // #buero/<ansicht>/<id>: Sprung aus der neuen Oberfläche (/neu/) direkt in eine Ansicht oder einen Vorgang
 function fromHash(){const p=location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}),h=p[0];if(!['kundenseite','buero','app'].includes(h))return;ui.mode=h;
   if(h!=='buero'||!p[1])return;const v=p[1],id=p[2]||'';
+  routeTo(v,id)}
+function routeTo(v,id){ui.f_vg=false;ui.f_ku=false;
   if((v==='vorgang'||v==='vorgaenge')&&id&&(S.vorgaenge||[]).some(x=>x.id===id)){ui.view='vorgang';ui.id=id;return}
+  if(v==='vorgang'){ui.view='vorgaenge';return}
+  if(v==='baustelle'&&id&&BS(id)){ui.view='baustelle';ui.bs=id;return}
+  if(v==='baustelle'){ui.view='planung';return}
+  if(v==='neuerEinsatz'){ui.view='neuerEinsatz';return}
+  if(v==='vorgaenge'&&id==='neu'){ui.view='vorgaenge';ui.f_vg=true;return}
+  if(v==='kunden'&&id==='neu'){ui.view='kunden';ui.f_ku=true;return}
   if(NAV_GROUPS.some(g=>g[1].includes(v)))ui.view=v}
+/* ---------- Eingebettet in die App: Ansicht melden, Befehle der App annehmen, Stand aus anderen Fenstern übernehmen ---------- */
+let EMB_LAST='',EMB_READY=false,EMB_PEND=false;
+function embPost(d){if(!EMBED)return;try{parent.postMessage(Object.assign({bf:1},d),location.origin)}catch(e){}}
+function embedReport(){if(!EMBED||!EMB_READY||ui.mode!=='buero')return;const id=ui.view==='vorgang'?ui.id:ui.view==='baustelle'?ui.bs:'',form=ui.view==='vorgaenge'?!!ui.f_vg:ui.view==='kunden'?!!ui.f_ku:false;
+  const k=ui.view+'|'+(id||'')+'|'+form;if(k===EMB_LAST)return;EMB_LAST=k;
+  try{history.replaceState(null,'','#buero/'+ui.view+(id?'/'+encodeURIComponent(id):form?'/neu':''))}catch(e){}
+  embPost({typ:'route',view:ui.view,id:id||'',form})}
+function embReady(){if(EMB_READY)return;EMB_READY=true;EMB_LAST='';embPost({typ:'ready'});embedReport()}
+const typing=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&document.getElementById('app').contains(a))};
+window.addEventListener('message',e=>{if(!EMBED||e.origin!==location.origin||e.source!==parent)return;const d=e.data||{};
+  if(d.typ==='go'){ui.mode='buero';routeTo(d.view,d.id||'');EMB_LAST='';render();window.scrollTo(0,0)}
+  else if(d.typ==='theme'){if(d.dark==null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',d.dark?'dark':'light')}});
+window.addEventListener('storage',e=>{if(e.key!==keyOf()||!e.newValue)return;try{S=JSON.parse(e.newValue);migrate()}catch(err){return}if(typing()){EMB_PEND=true;return}render()});
+document.addEventListener('focusout',()=>{if(EMB_PEND)setTimeout(()=>{if(EMB_PEND&&!typing()){EMB_PEND=false;render()}},0)});
 window.addEventListener('hashchange',()=>{fromHash();render()});
 document.addEventListener('keydown',e=>{if(e.target.id==='chat-in'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const f=document.getElementById('chatform');if(f)f.requestSubmit()}});
-init(false);fromHash();render();
+init(false);fromHash();
+if(!EMBED&&ui.mode==='buero'&&/^https?:$/.test(location.protocol)){const m=location.hash.match(/^#buero\/([^/]+)(?:\/(.+))?/);location.replace('./'+(m?'#/'+(m[1]==='vorgang'?'bearbeiten':m[1])+(m[2]?'/'+m[2]:''):''));return}
+render();
 /* ---------- Server-Modus: läuft das Programm auf dem eigenen Server (Docker), werden die Daten dort gespeichert ---------- */
-function srvBadge(){let el=document.getElementById('srvbadge');if(!SRV.on){if(el)el.remove();return}
+function srvBadge(){if(EMBED){embPost({typ:'sync',text:SRV.status||'',user:SRV.user||''});return}let el=document.getElementById('srvbadge');if(!SRV.on){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='srvbadge';el.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 14px;font-size:.8rem;display:flex;gap:8px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.08)';document.body.appendChild(el)}
   el.innerHTML=`<span style="color:${/Fehler|offline|Konflikt/.test(SRV.status)?'var(--crit)':'var(--ok)'}">●</span><span>${esc(SRV.user||'nicht angemeldet')} · ${esc(SRV.status||'Server')}</span>${SRV.user?'<button class="btn small" id="srv-out" type="button">Abmelden</button>':''}`;
   const b=document.getElementById('srv-out');if(b)b.onclick=srvLogout}
-function srvLogin(msg){let ov=document.getElementById('srvlogin');if(!ov){ov=document.createElement('div');ov.id='srvlogin';ov.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px';document.body.appendChild(ov)}
+function srvLogin(msg){if(EMBED){embPost({typ:'login'});return}let ov=document.getElementById('srvlogin');if(!ov){ov=document.createElement('div');ov.id='srvlogin';ov.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px';document.body.appendChild(ov)}
   ov.innerHTML=`<form id="srv-form" class="panel" style="width:min(380px,100%);display:flex;flex-direction:column;gap:12px" novalidate><h2 style="margin:0">Anmelden</h2><p class="muted" style="margin:0">${esc(FIRMA.name)}</p>
     <div class="field"><label for="srv-n">Name</label><input id="srv-n" autocomplete="username" required></div>
     <div class="field"><label for="srv-p">Passwort</label><input id="srv-p" type="password" autocomplete="current-password" required></div>
@@ -3261,7 +3414,7 @@ async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=tru
 function srvQueue(){if(!SRV.on||!SRV.user)return;clearTimeout(SRV.timer);SRV.timer=setTimeout(srvPush,1200)}
 (async()=>{if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('api/health',{credentials:'same-origin'});if(!r.ok)return;const j=await r.json();if(!j||j.app!=='ard-betriebssystem')return;
   if(Array.isArray(j.tenants)&&j.tenants.length){AKTIV=j.tenants.filter(id=>TENANTS.some(t=>t.id===id));if(!AKTIV.includes(FIRMA.id)){FIRMA=baseOf(AKTIV[0]);init(false)}render()}
-  SRV.on=true;SRV.smtp=!!j.smtp;if(j.user){SRV.user=j.user;SRV.rolle=j.rolle;SRV.mid=j.mid||'';await srvPull()}else{srvBadge();srvLogin()}}catch(e){}})();
+  SRV.on=true;SRV.smtp=!!j.smtp;if(j.user){SRV.user=j.user;SRV.rolle=j.rolle;SRV.mid=j.mid||'';await srvPull()}else{srvBadge();srvLogin()}}catch(e){}})().finally(embReady);
 window.addEventListener('online',()=>{if(SRV.on&&SRV.user)srvPush()});
 (async()=>{if(!(window.claude&&typeof window.claude.use==='function'))return;
   const [s,dl,dc]=await Promise.all([window.claude.use('sample').catch(()=>null),window.claude.use('downloads').catch(()=>null),window.claude.use('dictation').catch(()=>null)]);

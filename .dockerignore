@@ -10,3 +10,5 @@ node_modules
 server/node_modules
 *.md
 start.ps1
+app/node_modules
+app/dist

@@ -1,5 +1,5 @@
 import { LayoutDashboard, Inbox, CheckCheck, FileText, Users, TrendingUp, Gavel, Camera, CalendarRange, FolderKanban, HardHat, BedDouble, Truck, Cog, Wrench, Package, ShoppingCart, ShieldCheck, Receipt, Calculator, DatabaseBackup, Settings, type LucideIcon } from 'lucide-react'
-/* native = in der neuen Oberfläche fertig; sonst öffnet der Eintrag die klassische Ansicht */
+/* native = als eigene Seite gebaut; sonst läuft der Bereich eingebettet mit der bewährten Programmlogik (gleiches Design) */
 export type NavItem = { key: string; label: string; icon: LucideIcon; native?: boolean; desc: string }
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Start', items: [

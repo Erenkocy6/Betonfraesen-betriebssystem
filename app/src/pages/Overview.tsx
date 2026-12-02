@@ -41,7 +41,7 @@ export function Overview() {
 
   return <>
     <PageHeader title={`${gruss}, ${wer}`} description={new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (todos.length ? ` · ${todos.length} ${todos.length === 1 ? 'Sache' : 'Sachen'} für heute` : ' · alles erledigt')}
-      actions={allowedFor(rolle, 'vorgaenge') && <Button asChild><a href={classic('vorgaenge')}><FileText />Neuer Vorgang</a></Button>} />
+      actions={allowedFor(rolle, 'vorgaenge') && <Button asChild><a href={classic('vorgaenge', 'neu')}><FileText />Neuer Vorgang</a></Button>} />
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Sofort erledigen" value={todos.filter(t => t.tone).length} icon={AlertCircle} tone={todos.some(t => t.tone === 'crit') ? 'destructive' : todos.some(t => t.tone) ? 'warning' : 'success'} hint={todos.filter(t => t.tone).length ? 'Freigaben, Rückfragen, Fristen' : 'Nichts Dringendes'} />

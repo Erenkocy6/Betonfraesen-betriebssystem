@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ArrowLeft, Building, Check, ExternalLink, FileText, Mail, MapPin, Phone, Search, User, FilePlus2, History } from 'lucide-react'
+import { ArrowLeft, Building, Check, ChevronRight, Pencil, FileText, Mail, MapPin, Phone, Search, User, FilePlus2, History } from 'lucide-react'
 import { useStore } from '@/core/store'
 import { go, classic } from '@/core/router'
 import { STEPS, STEP_TONE, dfmt, eur, kName, line2, nextText, overdue, sums, taxMode, maOf, type Any } from '@/core/helpers'
@@ -36,7 +36,7 @@ export function Vorgaenge({ param }: { param: string }) {
   const n = (k: string) => all.filter(FILTER[k].f).length
   return <>
     <PageHeader title="Vorgänge" description="Jede Anfrage wird ein Vorgang: von der Anfrage über Angebot und Auftrag bis zur bezahlten Rechnung."
-      actions={<Button asChild><a href={classic('vorgaenge')}><FilePlus2 />Neuer Vorgang</a></Button>} />
+      actions={<Button asChild><a href={classic('vorgaenge', 'neu')}><FilePlus2 />Neuer Vorgang</a></Button>} />
     <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <Tabs value={tab} onValueChange={setTab}><TabsList className="h-auto flex-wrap">{Object.entries(FILTER).map(([k, x]) => <TabsTrigger key={k} value={k}>{x.label}<span className="text-xs text-muted-foreground tabular">{n(k)}</span></TabsTrigger>)}</TabsList></Tabs>
       <div className="relative md:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder="Kunde, Nummer, Objekt …" value={q} onChange={e => setQ(e.target.value)} aria-label="Vorgänge durchsuchen" /></div>
@@ -78,7 +78,7 @@ export function Vorgang({ id }: { id: string }) {
     <Button variant="ghost" size="sm" className="-ml-2 mb-3 text-muted-foreground" onClick={() => go('vorgaenge')}><ArrowLeft />Alle Vorgänge</Button>
     <PageHeader title={<span className="flex flex-wrap items-center gap-3">{kName(k) || 'Ohne Kunde'}<StatusBadge v={v} /></span>}
       description={<>{v.objekt}{v.leistung ? ' · ' + v.leistung : ''} · <span className="font-mono">{v.id}</span></>}
-      actions={<Button asChild><a href={edit}><ExternalLink />Bearbeiten und Dokumente</a></Button>} />
+      actions={<Button asChild><a href={edit}><Pencil />Bearbeiten und Dokumente</a></Button>} />
     <Card className="mb-6"><CardContent className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-center">
       <Stepper status={v.status} />
       <div className="rounded-lg bg-accent/60 px-4 py-3 text-sm md:max-w-64"><div className="text-xs text-muted-foreground">Nächster Schritt</div><div className="font-medium">{nextText(S, v) || '–'}</div></div>
@@ -105,7 +105,7 @@ export function Vorgang({ id }: { id: string }) {
             {k.mail && <a className="flex gap-2.5 break-all hover:text-primary" href={'mailto:' + k.mail}><Mail className="mt-0.5 size-4 text-muted-foreground" />{k.mail}</a>}
           </CardContent></Card>
         <Card><CardHeader><CardTitle>Dokumente</CardTitle></CardHeader>
-          <CardContent className="grid gap-2">{(Object.keys(DOC) as (keyof typeof DOC)[]).filter(d => v.nr?.[d]).map(d => <a key={d} href={edit} className="flex items-center gap-3 rounded-md border p-2.5 text-sm hover:bg-accent/50"><FileText className="size-4 text-primary" /><span className="grid flex-1"><span className="font-medium">{DOC[d]}</span><span className="font-mono text-xs text-muted-foreground">{v.nr[d]} · {dfmt(v.dat?.[d])}</span></span><ExternalLink className="size-3.5 text-muted-foreground" /></a>)}
+          <CardContent className="grid gap-2">{(Object.keys(DOC) as (keyof typeof DOC)[]).filter(d => v.nr?.[d]).map(d => <a key={d} href={edit} className="flex items-center gap-3 rounded-md border p-2.5 text-sm hover:bg-accent/50"><FileText className="size-4 text-primary" /><span className="grid flex-1"><span className="font-medium">{DOC[d]}</span><span className="font-mono text-xs text-muted-foreground">{v.nr[d]} · {dfmt(v.dat?.[d])}</span></span><ChevronRight className="size-4 text-muted-foreground" /></a>)}
             {!Object.keys(DOC).some(d => v.nr?.[d]) && <p className="text-sm text-muted-foreground">Noch kein Dokument erstellt.</p>}
             {(v.storniert || []).length > 0 && <p className="text-xs text-muted-foreground">{v.storniert.length} stornierte Rechnung(en) bleiben gespeichert.</p>}
           </CardContent></Card>

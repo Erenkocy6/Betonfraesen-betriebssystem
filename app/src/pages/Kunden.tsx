@@ -1,8 +1,8 @@
 import * as React from 'react'
-import { BadgeCheck, Search, Users, Save } from 'lucide-react'
+import { BadgeCheck, Search, Users, Save, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useStore, update } from '@/core/store'
-import { go } from '@/core/router'
+import { go, classic } from '@/core/router'
 import { dfmt, eur, kName, sums, type Any } from '@/core/helpers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,8 @@ export function Kunden({ param }: { param: string }) {
     .filter(k => !ql || [kName(k), k.name, k.ort, k.mail, k.nr].join(' ').toLowerCase().includes(ql)).sort((a, b) => kName(a).localeCompare(kName(b), 'de'))
   const umsatz = (k: Any) => (S.vorgaenge || []).filter((v: Any) => v.kid === k.nr && v.nr?.RE).reduce((a: number, v: Any) => a + sums(v, S.settings.mwst).netto, 0)
   return <>
-    <PageHeader title="Kunden" description="Kunden und Interessenten. Neue Kontakte legt das Programm aus Anfragen selbst an, du prüfst sie nur." />
+    <PageHeader title="Kunden" description="Kunden und Interessenten. Neue Kontakte legt das Programm aus Anfragen selbst an, du prüfst sie nur."
+      actions={<Button asChild><a href={classic('kunden', 'neu')}><UserPlus />Neuer Kunde</a></Button>} />
     <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <Tabs value={tab} onValueChange={setTab}><TabsList>
         <TabsTrigger value="alle">Alle <span className="text-xs text-muted-foreground">{all.length}</span></TabsTrigger>

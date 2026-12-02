@@ -104,7 +104,8 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  // klassisch.html läuft eingebettet in der App (gleiche Herkunft), alles andere darf nicht eingebettet werden
+  res.setHeader('X-Frame-Options', req.path === '/klassisch.html' ? 'SAMEORIGIN' : 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(), payment=()');
   next();

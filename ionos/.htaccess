@@ -2,6 +2,7 @@
 Options -Indexes
 DirectoryIndex index.html
 AddDefaultCharset utf-8
+AddType application/manifest+json .webmanifest
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -32,4 +33,20 @@ AddDefaultCharset utf-8
     Header set Cache-Control "no-cache"
     Header set X-Frame-Options "DENY"
   </FilesMatch>
+  # Bereiche mit der bewährten Programmlogik laufen eingebettet in der App: nur von der eigenen Seite einbettbar
+  <FilesMatch "^klassisch\.html$">
+    Header set Cache-Control "no-cache"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Content-Security-Policy "frame-ancestors 'self'"
+  </FilesMatch>
+  <FilesMatch "^manifest\.webmanifest$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+  # Programmdateien der App tragen einen Prüfwert im Namen: dürfen lange zwischengespeichert werden
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    ExpiresActive On
+    ExpiresDefault "access plus 1 year"
+  </If>
 </IfModule>

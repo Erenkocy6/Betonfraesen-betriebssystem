@@ -21,7 +21,7 @@ Dann http://localhost:8090/setup.php öffnen. Datenbank-Host `db`, Name `betonfr
 
 Bei Programm-Updates: `./update.sh` (baut neu und lädt alles außer der Einrichtung hoch; `lib/config.php` auf dem Server bleibt). Live: https://betonfraesen.app, Ordner `betonfraesen-app`.
 
-Neue Oberfläche (React, Quellcode in `app/`): `build.sh` baut sie mit und legt sie nach `dist/neu/`, `update.sh` lädt sie mit hoch. Erreichbar unter https://betonfraesen.app/neu/ als Vorschau, die klassische Ansicht bleibt unter `/`. Beide nutzen denselben Server und dieselben Daten; Bereiche, die noch nicht umgezogen sind, öffnen die klassische Ansicht.
+Die App (React, Quellcode in `app/`) ist die Startseite unter `/`. `build.sh` baut sie mit und legt sie in `dist/`, `update.sh` lädt sie mit hoch. Bereiche mit der bewährten Programmlogik (Posteingang, Planung, Dokumente …) und die Mitarbeiter-App kommen aus `klassisch.html` und laufen in der App eingebettet. Alte Lesezeichen auf `/neu/` und `/#buero/…` leiten automatisch um.
 
 Lokaler Test: nach `./build.sh` den Web-Container neu starten (`docker compose restart web`), weil `dist` neu angelegt wird.
 

@@ -74,7 +74,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 | Datei | Inhalt |
 |---|---|
-| `strahltechnik-prototyp.html` | Das komplette Programm (eine Datei, reines HTML/CSS/JavaScript) |
+| `app/` | Die App (React, Vite, Tailwind): Startseite, Menü, Übersicht, Vorgänge, Kunden, Mitarbeiter, Belege, Einstellungen. `npm run dev` in `app/` startet sie zum Entwickeln |
+| `strahltechnik-prototyp.html` | Programmlogik der übrigen Bereiche (Posteingang, Planung, Dokumente, Fuhrpark …), der Mitarbeiter-App und der Kundenseite. Wird als `klassisch.html` ausgeliefert und läuft in der App eingebettet im gleichen Design |
 | `design-auswahl.html` | Die 7 Designvorschläge. Gewählt: Design 3 „Wachstum“ |
 | `docs/hosting-aws-plan.md` | Plan für den Betrieb bei AWS Frankfurt |
 | `docs/anfragen-hosting.txt` | Anfragen an AWS und Hetzner (Entwürfe) |
@@ -106,6 +107,77 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 - **E-Mail über SMTP (IONOS):** freigegebene Angebote/Rechnungen gehen direkt raus, mit PDF und XML im Anhang
 - **Impressum und Datenschutzerklärung** unter `/impressum` und `/datenschutz`, aus den Firmendaten
 - **Rollen:** Geschäftsführung, Buchhaltung, Bauleitung, Arbeitssicherheit, Fuhrpark, Hotels, Werkstatt, Mitarbeiter (nur eigene Mitarbeiter-App)
+
+## Anleitung: So arbeitest du mit der App
+
+Die App läuft im Browser auf Handy, Tablet und Computer, überall mit derselben Oberfläche und denselben Daten. Adresse: **https://betonfraesen.app**
+
+### Einrichten und anmelden
+
+1. Adresse öffnen und mit Namen und Passwort anmelden. Zugänge vergibt die Geschäftsführung unter *Einstellungen → Zugänge*.
+2. **Wie eine App aufs Handy legen:**
+   - iPhone: in Safari auf *Teilen* tippen, dann *Zum Home-Bildschirm*.
+   - Android: in Chrome das Menü *⋮* öffnen, dann *App installieren* oder *Zum Startbildschirm hinzufügen*.
+   - Danach startet die App ohne Browserleiste mit eigenem Symbol.
+3. Oben rechts wechselst du zwischen hell und dunkel. Daneben steht, ob gespeichert ist. Die Anzeige *Gespeichert* bedeutet: Der Stand liegt auf dem Server und ist für alle Kollegen gleich.
+
+### Bedienung
+
+| Gerät | Menü |
+|---|---|
+| Computer | Links stehen alle Bereiche, nach Themen gruppiert. Zahlen am Menüpunkt zeigen, was auf dich wartet, zum Beispiel neue Anfragen. |
+| Handy, Tablet | Unten liegt eine Leiste mit **Start, Vorgänge, Planung, Belege** und **Menü** für alle übrigen Bereiche. |
+
+- **Suchen:** Feld oben oder `Strg+K` (Mac: `⌘K`). Findet Seiten, Vorgänge, Kunden und Mitarbeiter.
+- **Zurück:** Die Zurück-Taste des Browsers oder Handys funktioniert überall. Jede Seite hat eine eigene Adresse, du kannst sie also als Lesezeichen speichern oder weiterschicken.
+- **Was du siehst, hängt von deiner Rolle ab.** Es gibt Geschäftsführung, Buchhaltung, Bauleitung, Arbeitssicherheit, Fuhrpark, Hotels, Werkstatt und Mitarbeiter.
+
+### Ein Auftrag von Anfang bis Ende
+
+1. **Anfrage kommt rein.** Kunden schreiben per Formular, E-Mail oder WhatsApp. Alles landet im *Posteingang*. Mit *+ Nachricht hereinholen* trägst du eine Mail, eine WhatsApp-Nachricht oder ein Foto selbst ein. Das Programm sortiert die Nachrichten ein, etwa als Anfrage, Rechnung, Termin, Reklamation oder Spam, und schlägt den nächsten Schritt vor.
+2. **Vorgang anlegen.** Das geht direkt aus der Anfrage oder unter *Vorgänge → Neuer Vorgang*. Der Kunde wird automatisch angelegt. Unter *Kunden* prüfst du neue Kontakte nur noch, mit *Neuer Kunde* trägst du einen selbst ein.
+3. **Vorgang bearbeiten.** Unter *Vorgänge* einen Vorgang antippen, dann *Bearbeiten und Dokumente*. Die Leiste oben zeigt, wo der Auftrag steht:
+   Anfrage → Klärung → Besichtigung → Angebot → Auftrag → Ausführung → Abnahme → Rechnung → Bezahlt.
+   Rechts steht jeweils der nächste Schritt als Knopf, zum Beispiel *Angebot erstellen*, *Auftrag anlegen*, *Rechnung erstellen (Entwurf)* oder *Als bezahlt buchen*.
+4. **Freigeben.** Angebote, Rechnungen und Nachrichten entstehen immer erst als Entwurf. Unter *Freigaben* liest du jeden Entwurf, änderst ihn bei Bedarf und klickst *Freigeben und senden*. Ohne diesen Klick geht nichts raus.
+5. **Dokumente.** Angebot, Auftragsbestätigung, Lieferschein, Rechnung und E-Rechnung (XRechnung) findest du im Vorgang unter *Dokumente*: als PDF, zum Kopieren oder als Datei. Eine falsche Rechnung wird storniert, nicht gelöscht. Sie bekommt dafür eine eigene Stornonummer.
+6. **Zahlung.** Im Vorgang *Zahlung erfassen*. Offene Posten und Mahnentwürfe stehen unter *Buchhaltung*.
+
+### Baustelle und Team
+
+- **Einsatzplanung:** In der Wochenübersicht siehst du, wer wann wo ist. *+ Neuer Einsatz* legt eine Baustelle an, mit Zeitraum, Adresse, Treffpunkt, Fahrzeug und Hotel. Das Programm schlägt passende Mitarbeiter vor und schreibt ihnen eine Nachricht in ihrer Sprache (Deutsch, Türkisch oder Bulgarisch). Bestätigungen und Rückfragen siehst du am Einsatz. Die Zahl am Menüpunkt *Einsatzplanung* zeigt offene Rückfragen.
+- **Projekt-Ordner:** ein Ordner pro Projekt mit Fotos, Tagesrapporten, Aufmaß und Unterlagen. Mit einem Klick schickst du alles gesammelt an den Kunden.
+- **Mitarbeiter:** Stammdaten, Fähigkeiten, Nachweise mit Fristen und Abwesenheiten. Neue Leute holst du mit *Einladen* dazu: Der Link geht per WhatsApp, SMS oder E-Mail raus. Der Mitarbeiter bestätigt Datenschutz und Grundunterweisung mit Unterschrift, erst dann entsteht sein Zugang.
+- **Mitarbeiter-App:** Mitarbeiter melden sich mit ihrem eigenen Zugang an und sehen nur ihre App: Einsätze, Checkliste, Sicherheits-Check, Tagesrapport, Belege fotografieren, Werkstattaufträge und Chat mit dem Büro. Kunden, Preise und Buchhaltung sehen sie nicht.
+- **Hotels & Reisen:** Unterkünfte je Einsatz, von der Anfrage bis zur Buchungsnummer.
+
+### Betrieb
+
+- **Fuhrpark:** Fahrzeuge mit TÜV, UVV und Fahrtenschreiber. Fahrerkarten und Auswertungen werden geprüft. Farben zeigen, was bald fällig (gelb) oder überfällig (rot) ist.
+- **Maschinen & Geräte:** UVV, E-Check und Wartung.
+- **Werkstatt:** Aufträge für die Halle anlegen und Mitarbeitern zuweisen, mit Priorität.
+- **Lager:** Bestand, Mindestbestand und Lagerplatz. Mit *Buchung erfassen* buchst du Ein- und Ausgänge. Ist etwas knapp, schlägt das Programm eine Bestellung vor. Kundenware in der Halle ist mit Ausgabe erfasst.
+- **Einkauf & Reklamation:** Bestellungen und Reklamationen an einem Ort.
+- **Arbeitssicherheit:** Unterweisungen, Vorsorge und Führerscheinkontrolle mit Fristen je Mitarbeiter.
+
+### Verwaltung
+
+- **Belege:** Quittung fotografieren oder hochladen. Das Programm schlägt Baustelle und Kategorie vor. Oben stehen Belege, die deine Hilfe brauchen. Über die Filter findest du Belege nach Kategorie, Mitarbeiter, Ordner und Zeitraum. *CSV* exportiert für den Steuerberater, mit SKR03-Konto und Summe.
+- **Buchhaltung:** offene Posten, Eingangsrechnungen, DATEV-Export und Fragen an den Steuerberater.
+- **Datensicherung:** Mit *Sicherung auf den Laptop* lädst du eine verschlüsselte Sicherungsdatei herunter. Mit *Sicherung einspielen* holst du sie zurück. Der Server sichert zusätzlich jeden Stand automatisch.
+- **Einstellungen:** Firmendaten (Pflicht für Rechnungen und Impressum), Preise, Datenschutz, Zugänge und Export aller Daten.
+
+### Verkauf
+
+- **Vertrieb:** Interessenten und Leads mit Status.
+- **Ausschreibungen:** Öffentliche Aufträge sammeln und bewerten. Aus einer Ausschreibung wird mit einem Klick ein Vorgang.
+- **Instagram:** Beitragsentwürfe aus fertigen Baustellen. Veröffentlicht wird nur nach deiner Freigabe.
+
+### Gut zu wissen
+
+- **Mehrere Personen gleichzeitig:** Speichern zwei Kollegen zur selben Zeit, werden die Änderungen zusammengeführt. Bei echtem Widerspruch gilt die Fassung, die zuerst auf dem Server war. Die andere bleibt als Kopie im Browser.
+- **Ohne Internet:** Die App speichert erst im Browser (Anzeige *Offline*) und lädt hoch, sobald die Verbindung wieder da ist.
+- **Alte Links** (`…/#buero/…`, `…/neu/`) führen automatisch an die richtige Stelle.
 
 ## Grundregeln
 
