@@ -1,0 +1,60 @@
+name: Test (Docker + Datenbank)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test-Umgebung anlegen
+        run: |
+          cat > .env <<EOF
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          SESSION_SECRET=$(openssl rand -hex 32)
+          COOKIE_SECURE=false
+          APP_BIND=127.0.0.1
+          EOF
+
+      - name: Starten
+        run: docker compose up -d --build
+
+      - name: Warten bis bereit
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Programm, Anmeldung, Speichern, Konflikt, Protokoll
+        run: |
+          set -e
+          curl -fsS http://127.0.0.1:3000/ | grep -q "Betonfräsen"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/state/hk)" = "401"
+          PASS=$(docker compose exec -T app node adduser.js "Test Chef" "Geschäftsführung" | sed -n 's/^Passwort: //p')
+          test -n "$PASS"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Test Chef","pass":"falsch"}' http://127.0.0.1:3000/api/login)" = "401"
+          curl -fsS -c jar -H 'Content-Type: application/json' -d "{\"name\":\"Test Chef\",\"pass\":\"$PASS\"}" http://127.0.0.1:3000/api/login
+          curl -fsS -b jar http://127.0.0.1:3000/api/state/hk | grep -q '"version":0'
+          curl -fsS -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"vorgaenge":[],"test":1}}' http://127.0.0.1:3000/api/state/hk | grep -q '"version":1'
+          curl -fsS -b jar http://127.0.0.1:3000/api/state/hk | grep -q '"test":1'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"x":1}}' http://127.0.0.1:3000/api/state/hk)" = "409"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b jar http://127.0.0.1:3000/api/state/unbekannt)" = "404"
+          curl -fsS -b jar http://127.0.0.1:3000/api/audit | grep -q 'speichern'
+          echo "Alle Tests bestanden"
+
+      - name: Sicherung vorhanden
+        run: |
+          sleep 5
+          ls -la backups
+          ls backups/ard-*.sql.gz
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: docker compose logs
