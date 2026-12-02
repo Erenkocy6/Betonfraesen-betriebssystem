@@ -7,9 +7,10 @@ WORKDIR /app
 COPY server/package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
-COPY server/server.js server/adduser.js server/schema.sql ./
+COPY server/*.js server/schema.sql ./
 COPY strahltechnik-prototyp.html ./public/index.html
-COPY design-auswahl.html ./public/design-auswahl.html
+COPY einladung.html ./public/einladung.html
+COPY vendor ./public/vendor
 
 USER node
 EXPOSE 3000

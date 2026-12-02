@@ -2,8 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Betonfräsen Datenmanagement</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
 /* Layout: Kopfzeile mit Mandant und drei Ansichten (Kundenseite | Büro | Mitarbeiter-App). Büro = Seitenleiste + Arbeitsfläche, Belege als weißes Papier. */
 :root{
@@ -60,6 +59,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:hover{border-color:var(--muted)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{background:#b42318;border-color:#b42318;color:#fff}
+.storno{margin-top:14px;border-top:1px solid var(--line,#ddd);padding-top:10px}
+.storno summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.storno[open] summary{margin-bottom:8px}
 .btn.small{padding:5px 10px;font-size:.85rem}
 .btn.ghost{background:transparent}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
@@ -258,6 +261,8 @@ dl.kv{font-size:.9rem;gap:5px 14px}
 pre.xml{margin:0;background:var(--steel);color:var(--steel-fg);padding:16px;border-radius:8px;overflow:auto;max-height:460px;font-family:var(--f-mono);font-size:12px;line-height:1.5}
 .xmlhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .setgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.paper .wbel{margin-top:16px;padding-top:10px;border-top:1px solid #ccc;font-size:.82em;line-height:1.45}.paper .wbel h5{margin:0 0 6px;font-size:1em}.paper .wbel p{margin:0 0 5px}
+.paper .legal{font-size:.8em;margin:8px 0 0;line-height:1.4}
 
 /* Posteingang & Freigaben */
 .inbox{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
@@ -336,6 +341,8 @@ pre.xml{margin:0;background:var(--steel);color:var(--steel-fg);padding:16px;bord
 
 /* Mitarbeiter-App */
 .appwrap{display:grid;grid-template-columns:1fr 400px;gap:40px;padding-block:32px;align-items:start}
+.appwrap.worker{grid-template-columns:minmax(0,560px);justify-content:center;padding-block:12px}
+.appwrap.worker .phone{border:0;border-radius:16px;max-width:none;box-shadow:none}
 .appintro{display:flex;flex-direction:column;gap:14px;max-width:56ch}
 .appintro h2{font-size:1.7rem}
 .appintro p{margin:0;color:var(--muted)}
@@ -479,10 +486,19 @@ const TENANTS=[
   {id:'bf',name:'Betonfräsen GmbH',strasse:'Platzhalterstraße 1',ort:'00000 Musterstadt',tel:'0000 000000',mail:'info@betonfraesen.example',ustid:'DE000000000',hrb:'HRB 0000, Amtsgericht Musterstadt',gf:'N. N.',bank:'Musterbank',iban:'DE00 0000 0000 0000 0000 00',bic:'MUSTDEXXX'},
   {id:'hk',name:'A.R.D. Kugelstrahltechnik GmbH & Co. KG',strasse:'Moselstraße 4',ort:'35260 Stadtallendorf',tel:'+49 6428 4444 994',fax:'+49 6428 4444 995',mail:'info@ard-kugelstrahltechnik.de',ustid:'DE314005179',hrb:'Sitz Stadtallendorf, AG Marburg HRA 4993',komp:'Pers. haftende Gesellschafterin: A.R.D. Verwaltungs GmbH, Sitz Stadtallendorf, AG Marburg HRB 6867',gf:'Saniye Ardic',bank:'Bank folgt',iban:'DE11 1111 1111 1111 1111 11',bic:'BEISDEXXX'}
 ];
-let FIRMA=TENANTS.find(t=>t.id==='hk')||TENANTS[0];
-try{const t=localStorage.getItem('betonfraesen-mandant');const f=TENANTS.find(x=>x.id===t);if(f)FIRMA=f}catch(e){}
+/* Aktiv ist vorerst nur die Betonfräsen GmbH. Weitere Firmen (z. B. A.R.D. Kugelstrahltechnik, Krane) werden später
+   auf dem Server über TENANTS=bf,hk,... freigeschaltet; ihre Daten bleiben bis dahin unberührt in der Datenbank. */
+let AKTIV=['bf'];
+const tenantList=()=>TENANTS.filter(t=>AKTIV.includes(t.id));
+const baseOf=id=>TENANTS.find(t=>t.id===id)||TENANTS[0];
+let FIRMA=baseOf('bf');
+try{const t=localStorage.getItem('betonfraesen-mandant');if(AKTIV.includes(t))FIRMA=baseOf(t)}catch(e){}
+/* Firmendaten kommen aus den Einstellungen (Einstellungen → Firmendaten), die Werte oben sind nur Vorgaben */
+const FIRMA_FELDER=[['name','Firmenname (wie im Handelsregister)'],['strasse','Straße und Hausnummer'],['ort','PLZ und Ort'],['tel','Telefon'],['fax','Fax'],['mail','E-Mail'],['web','Webseite'],['ustid','USt-IdNr.'],['stnr','Steuernummer'],['hrb','Registergericht und -nummer'],['komp','Komplementär (nur bei GmbH & Co. KG)'],['gf','Geschäftsführung (alle Namen)'],['bank','Bank'],['iban','IBAN'],['bic','BIC'],['kammer','Handwerkskammer (fürs Impressum, optional)'],['hoster','Hosting-Anbieter (für die Datenschutzerklärung)']];
+function applyFirma(){const f=(S&&S.settings&&S.settings.firma)||{};FIRMA=Object.assign({},baseOf(FIRMA.id),Object.fromEntries(Object.entries(f).filter(([k,v])=>String(v||'').trim()&&k!=='id')))}
+const firmaLuecken=()=>{const L=[];if(/Platzhalter|Musterstadt|^0+ /.test(FIRMA.strasse+' '+FIRMA.ort))L.push('Anschrift');if(!/^DE\d{9}$/.test(String(FIRMA.ustid||'').replace(/\s/g,''))||/^DE0{9}$/.test(FIRMA.ustid))L.push('USt-IdNr.');if(/0000/.test(FIRMA.hrb||''))L.push('Handelsregister');if(/N\. ?N\./.test(FIRMA.gf||''))L.push('Geschäftsführung');if(/DE00|DE11 ?1111/.test(FIRMA.iban||''))L.push('IBAN');if(/example|^0000/.test((FIRMA.mail||'')+' '+(FIRMA.tel||'')))L.push('Telefon/E-Mail');return L};
 const keyOf=()=>'betonfraesen-v9-'+FIRMA.id;
-const SRV={on:false,user:'',rolle:'',ver:{},base:{},timer:null,busy:false,again:false,status:''};
+const SRV={on:false,user:'',rolle:'',mid:'',ver:{},base:{},timer:null,busy:false,again:false,status:''};
 /* Drei-Wege-Zusammenführung: base = letzter gemeinsamer Server-Stand, mine = eigener Stand, theirs = Stand des Kollegen.
    Listen mit id werden je Eintrag zusammengeführt. Haben beide dasselbe Feld verschieden geändert, gilt der Kollege (c.n zählt das). */
 function merge3(base,mine,theirs,c){const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -515,7 +531,7 @@ const KAT=['Diesel','Hotel','Baumarkt','Material','Verpflegung','Sonstiges'];
 const KONTO={Diesel:'4530',Hotel:'4666',Baumarkt:'3400',Material:'3400',Verpflegung:'4900',Sonstiges:'4900'};
 const EINHEITEN=['Stk','pauschal','m²','Tag','Std','kg'];
 const BAUSEITS={strom:'Stromanschluss 400 V / 63 A (CEE) in max. 50 m Entfernung',wasser:'Wasseranschluss für die Reinigung',container:'Stellfläche für Container und LKW (ca. 12 × 3 m)',zufahrt:'Zufahrt für LKW 7,5 t, Durchfahrtshöhe mind. 2,20 m',raeumung:'Flächen geräumt und besenrein',absperrung:'Absperrung und Verkehrssicherung',sanitaer:'Nutzung von Sanitäranlagen',entsorgung:'Entsorgung des Strahlguts durch den Auftraggeber'};
-const DEF_SET={barSchwelle:3000,barLimit:10000,format:'XRechnung',mwst:19,zahlungsziel:14,preisBeton:6.20,preisStahl:14.50,zuschlagBeschichtung:2.40,entsorgung:0.85,einrichtung:650,aggregat:180,container:390,autoBuchen:true,stundensatz:42,preisFraesen:4.5,wartezeit:299,einsatztag:0};
+const DEF_SET={fbNr:'',fbGueltig:'',dsbName:'',dsbKontakt:'',aufsicht:'Der Hessische Beauftragte für Datenschutz und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden, www.datenschutz.hessen.de',barSchwelle:3000,barLimit:10000,format:'XRechnung',mwst:19,zahlungsziel:14,preisBeton:6.20,preisStahl:14.50,zuschlagBeschichtung:2.40,entsorgung:0.85,einrichtung:650,aggregat:180,container:390,autoBuchen:true,stundensatz:42,preisFraesen:4.5,wartezeit:299,einsatztag:0};
 const LEISTUNGEN=['Fräsen','Kugelstrahlen','Schleifen','Betonpolieren','Betoninstandsetzung','Untergrundvorbereitung','Beschichtung'];
 const DEF_BAUSTEINE=['Abgerechnet wird nach tatsächlichem Aufmaß.','Wartezeiten, die wir nicht zu vertreten haben, berechnen wir mit {wartezeit} pro Stunde.','Bauseits stellt der Auftraggeber Strom (400 V / 63 A), Wasser und eine freie Zufahrt für LKW.','Das Angebot ist 30 Tage gültig. Zahlbar innerhalb von 14 Tagen ohne Abzug.'];
 function km(a,b){const p=ORTE[a]||ORTE.Musterstadt,q=ORTE[b]||ORTE.Musterstadt,r=Math.PI/180;const h=Math.sin((q[0]-p[0])*r/2)**2+Math.cos(p[0]*r)*Math.cos(q[0]*r)*Math.sin((q[1]-p[1])*r/2)**2;return Math.round(2*6371*Math.asin(Math.sqrt(h))*1.3)}
@@ -709,14 +725,32 @@ let S=null;
 function load(){try{const r=localStorage.getItem(keyOf());return r?JSON.parse(r):null}catch(e){return null}}
 function save(){try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}srvQueue()}
 function emptyState(){return {settings:Object.assign({},DEF_SET),counter:{V:0,AN:0,AU:0,LS:0,RE:0},vorgaenge:[],mails:[],outbox:[],lager:{artikel:[],bew:[],kundenware:[]},kilog:[],kunden:[],eing:[],backup:{cloud:'',lokal:''},mitarbeiter:[],baustellen:[],belege:[],trupps:[],aufgaben:[],docs:[],wchat:{},wpend:{},users:seedUsers(),fahrzeuge:[],hotels:[],rapporte:[],leads:[],pruef:{},steuerfragen:[],tacho:[],projekte:[]}}
-function migrate(){S.settings=Object.assign({},DEF_SET,S.settings||{});S.users=S.users||seedUsers();if(FIRMA.id==='hk'&&!S.users.some(u=>u.id==='uF'))S.users.unshift({id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'});
+function migrate(){S.settings=Object.assign({},DEF_SET,S.settings||{});applyFirma();S.users=S.users||seedUsers();if(FIRMA.id==='hk'&&!S.users.some(u=>u.id==='uF'))S.users.unshift({id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'});
   ['termine','reklamationen','bestellungen','ausschreibungen','posts'].forEach(k=>{S[k]=S[k]||[]});if(!S.textbausteine)S.textbausteine=DEF_BAUSTEINE.slice();migrateWerk()}
 function init(fresh,sample){S=fresh?null:load();if(!S||!S.mails){if(sample){S=seed();seedAfter()}else S=emptyState()}migrate();wartungTick();save()}
 const ui={mode:'buero',view:'uebersicht',id:null,doc:null,filter:'alle',submitted:null,fotos:[],resetArmed:false,payErr:'',payArt:'Überweisung',bs:null,ordner:'alle',belegForm:false,abwForm:false,belegImg:null,mail:null,mailForm:false,lagerForm:false,appMid:'m7',appTab:'einsaetze',appToast:'',appImg:null,outFocus:null,chat:[],belegFile:null,user:'uF',ofold:null,osel:{},otext:''};
 
 /* ---------- Helfer ---------- */
 function nextNr(p){S.counter[p]=(S.counter[p]||0)+1;return p+'-'+YEAR+'-'+String(S.counter[p]).padStart(4,'0')}
-function sums(v){const netto=v.pos.reduce((a,p)=>a+(+p.menge||0)*(+p.preis||0),0);const n=Math.round(netto*100)/100;const mwst=Math.round(n*S.settings.mwst)/100;return {netto:n,mwst,brutto:Math.round((n+mwst)*100)/100}}
+/* Umsatzsteuer: § 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG – Bauleistung an einen Unternehmer, der selbst nachhaltig Bauleistungen erbringt:
+   Steuerschuld geht auf den Kunden über, Rechnung ohne Umsatzsteuer mit Pflichthinweis (§ 14a Abs. 5 UStG). */
+const taxMode=v=>v.steuer||(v.typ!=='Werkstatt'&&v.kunde&&v.kunde.typ==='Firma'&&v.kunde.bau13b?'13b':'std');
+const taxRate=v=>taxMode(v)==='13b'?0:+S.settings.mwst;
+const isPrivat=v=>!!(v.kunde&&v.kunde.typ!=='Firma');
+const line2=p=>Math.round((+p.menge||0)*(+p.preis||0)*100)/100;
+/* Leistungszeitpunkt (§ 14 Abs. 4 Nr. 6 UStG): Ausführungszeitraum, sonst Lieferschein-/Abnahmedatum */
+function leistungText(v){const a=v.ausf||{};if(a.von&&a.bis&&a.von!==a.bis)return dfmt(a.von)+' – '+dfmt(a.bis);return dfmt(a.von||v.dat.LS||v.dat.RE||today())}
+/* § 35a EStG: Arbeits-, Maschinen- und Fahrtkosten getrennt ausweisen (ohne Material und Entsorgung) */
+const isMaterial=p=>p.material===true||(p.material!==false&&/entsorg|container|material|strahlmittel|ersatzteil/i.test(p.text||''));
+function lohnAnteil(v){const n=v.pos.filter(p=>!isMaterial(p)).reduce((a,p)=>a+line2(p),0);return Math.round(n*(100+taxRate(v)))/100}
+function steuerHinweise(v,type){const L=[];
+  if(type==='RE'||type==='AN'||type==='AU'){if(taxMode(v)==='13b')L.push('Steuerschuldnerschaft des Leistungsempfängers (§ 13b Abs. 2 Nr. 4, Abs. 5 Satz 2 UStG). Die Umsatzsteuer schuldet der Leistungsempfänger.')}
+  if(type==='RE'){
+    if(isPrivat(v)){L.push('Sie sind gesetzlich verpflichtet, diese Rechnung zwei Jahre lang aufzubewahren (§ 14b Abs. 1 Satz 5 UStG).');
+      const l=lohnAnteil(v);if(l>0)L.push('Im Rechnungsbetrag enthaltene Arbeits-, Maschinen- und Fahrtkosten nach § 35a EStG: '+eur(l)+' (inkl. USt). Die Steuerermäßigung setzt eine Zahlung per Überweisung voraus.')}
+    else if(v.typ!=='Werkstatt'){const fb=S.settings.fbGueltig;if(fb&&fb>=today())L.push('Eine Freistellungsbescheinigung nach § 48b EStG liegt vor'+(S.settings.fbNr?' (Nr. '+S.settings.fbNr+')':'')+', gültig bis '+dfmt(fb)+'. Bitte keinen Steuerabzug nach § 48 EStG vornehmen.')}}
+  return L}
+function sums(v){const netto=v.pos.reduce((a,p)=>a+line2(p),0);const n=Math.round(netto*100)/100;const mwst=Math.round(n*taxRate(v))/100;return {netto:n,mwst,brutto:Math.round((n+mwst)*100)/100}}
 const kName=k=>k.typ==='Firma'?k.firma:k.name;
 const byId=id=>S.vorgaenge.find(v=>v.id===id);
 const byMail=id=>S.mails.find(m=>m.id===id);
@@ -748,6 +782,22 @@ function createOut(v,typ,extra){
   else if(typ==='Rechnung'){betreff='Rechnung {RE}';text=anrede+'anbei erhalten Sie unsere Rechnung {RE} über '+eur(s.brutto)+'. Bitte überweisen Sie den Betrag innerhalb von '+S.settings.zahlungsziel+' Tagen.'+gruss+'\n\nAnhang: Rechnung_{RE}.pdf'+(k.typ==='Firma'?' und Rechnung_{RE}.xml ('+S.settings.format+')':'')}
   S.outbox.push({id:'O-'+Date.now().toString(36)+Math.floor(Math.random()*1e4),vid:v?v.id:'',typ,an:extra.an||(k?k.mail:''),betreff,text,status:'offen',von:extra.von||'KI',t:stamp(),aid:extra.aid||'',menge:extra.menge||0});
 }
+/* Mit eingerichtetem SMTP versendet der Server die freigegebene Nachricht direkt, mit PDF (und bei Firmen der E-Rechnung) im Anhang. */
+const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(b)});
+const strB64=t=>{const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+async function srvMail(o){
+  const v=o.vid?byId(o.vid):null,att=[];
+  let t={Rechnung:'RE',Angebot:'AN','Auftragsbestätigung':'AU'}[o.typ];
+  if(o.typ==='Stornorechnung'&&v&&v.storniert&&v.storniert.length)t='ST'+(v.storniert.length-1);
+  try{
+    if(v&&t){const sv=stView(v,t),dv=sv?sv[0]:v,nr=dv.nr[sv?'RE':t]||v.id,nm=(sv?'Stornorechnung':o.typ)+'_'+nr;
+      att.push({name:nm+'.pdf',typ:'application/pdf',base64:await blobB64(await makePdf(v,t))});
+      if((t==='RE'||sv)&&v.kunde.typ==='Firma')att.push({name:nm+'.xml',typ:'application/xml',base64:strB64(buildXml(dv))})}
+    await zugApi('api/mail',{an:o.an,betreff:o.betreff,text:o.text,anhaenge:att});
+    o.mail={ok:true,t:stamp(),anh:att.map(a=>a.name)};if(v)addLog(v,o.typ+' per E-Mail an '+o.an+' gesendet'+(att.length?' ('+att.map(a=>a.name).join(', ')+')':''));
+    ui.outMsg={ok:true,t:'E-Mail an '+o.an+' gesendet'+(att.length?', Anhang: '+att.map(a=>a.name).join(', '):'')+'.'};
+  }catch(e){o.mail={ok:false,t:stamp(),fehler:e.message};ui.outMsg={ok:false,id:o.id,t:'E-Mail an '+o.an+' wurde nicht gesendet: '+e.message}}
+  save();render()}
 /* Die App sendet nie selbst: sie öffnet das E-Mail-Programm, WhatsApp oder SMS mit dem fertigen Text, ein Mensch drückt auf Senden. */
 const isMail=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x||'').trim());
 function openLink(href){const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
@@ -1011,12 +1061,15 @@ function workerChat(m){const c=wchatOf(m),pend=(S.wpend||{})[m.id];
   ${pend&&pend.typ!=='tiefe'?`<div class="sugg">${myRecentBs(m).map(b=>`<button type="button" data-act="wPick" data-v="${b.id}">${esc(b.kurz)}</button>`).join('')}<button type="button" data-act="wPick" data-v="ALLG">${esc(tx(m,'werkstatt'))}</button></div>`:''}
   <form class="acard" id="wform" style="gap:8px"><textarea id="w-text" placeholder="Nachricht …" aria-label="Nachricht" style="border:1px solid var(--line);border-radius:8px;padding:8px;min-height:56px;background:var(--surface-2);resize:vertical"></textarea>
     <div class="inrow"><input id="w-foto" type="file" accept="image/*" aria-label="Foto anhängen" style="flex:1 1 140px;font-size:.8rem;border:0;background:none;padding:0">${dictBtn('w-text')}<button class="btn small primary" type="submit">Senden</button></div>
+    <span class="hint">${esc(FOTO_HINWEIS)} Krankmeldungen bitte telefonisch, nicht im Chat.</span>
     <div class="sugg">${['OK, passt','Wir fahren los','Rechnung vom Baumarkt','Aufmaß: 480 m²','Haben wir Ersatzmeißel?'].map(s=>`<button type="button" data-act="wQuick" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></form>`}
 
 /* ================= Ausbau: Rollen, Ordner, Rapporte, Fuhrpark, Hotels, Sicherheit, Werkstatt, Vertrieb ================= */
 const gvv=id=>((document.getElementById(id)||{}).value||'').trim();
+/* Mitarbeiter-Zugang: sieht nur die eigene Mitarbeiter-App. Der Server liefert dafür nur einen gefilterten Stand. */
+const isWorker=()=>!!(SRV.on&&SRV.user&&SRV.rolle==='Mitarbeiter');
 const NAV_GROUPS=[['Start',['uebersicht','assistent','post','freigaben']],['Verkauf & Kunden',['vorgaenge','kunden','vertrieb','ausschreibungen','instagram']],['Baustelle & Team',['planung','ordner','mitarbeiter','hotels']],['Betrieb',['fuhrpark','maschinen','werkstatt','lager','einkauf','sicherheit']],['Verwaltung',['belege','buchhaltung','sicherung','einstellungen']]];
-const ROLES={'Geschäftsführung':null,'Buchhaltung':['post','freigaben','belege','buchhaltung','kunden','sicherung','einkauf'],'Buchhaltung (Azubi)':['belege','buchhaltung','fuhrpark'],'Bauleitung / Vertrieb':['post','freigaben','vorgaenge','vertrieb','ausschreibungen','instagram','planung','ordner','kunden','hotels','einkauf'],'Arbeitssicherheit / SiGeKo':['sicherheit','mitarbeiter','planung','ordner','fuhrpark','maschinen'],'Fuhrpark':['fuhrpark','maschinen','planung','werkstatt'],'Hotels & Reisen':['hotels','planung'],'Werkstatt':['werkstatt','maschinen','lager','fuhrpark','planung','einkauf']};
+const ROLES={'Geschäftsführung':null,'Mitarbeiter':[],'Buchhaltung':['post','freigaben','belege','buchhaltung','kunden','sicherung','einkauf'],'Buchhaltung (Azubi)':['belege','buchhaltung','fuhrpark'],'Bauleitung / Vertrieb':['post','freigaben','vorgaenge','vertrieb','ausschreibungen','instagram','planung','ordner','kunden','hotels','einkauf'],'Arbeitssicherheit / SiGeKo':['sicherheit','mitarbeiter','planung','ordner','fuhrpark','maschinen'],'Fuhrpark':['fuhrpark','maschinen','planung','werkstatt'],'Hotels & Reisen':['hotels','planung'],'Werkstatt':['werkstatt','maschinen','lager','fuhrpark','planung','einkauf']};
 function seedUsers(){return FIRMA.id==='hk'?[
   {id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'},{id:'u1',name:'Fatih Ardic (Prokurist)',rolle:'Geschäftsführung'},{id:'u0',name:'Saniye Ardic (Geschäftsführerin)',rolle:'Geschäftsführung'},{id:'u2',name:'Frau Jäckel',rolle:'Buchhaltung'},{id:'u3',name:'Azubi 1',rolle:'Buchhaltung (Azubi)'},{id:'u4',name:'Azubi 2',rolle:'Buchhaltung (Azubi)'},
   {id:'u5',name:'Bauleiter (Name folgt)',rolle:'Bauleitung / Vertrieb'},{id:'u6',name:'Prof. Dr. Jäckel',rolle:'Arbeitssicherheit / SiGeKo'},{id:'u7',name:'Fuhrpark (Name folgt)',rolle:'Fuhrpark'},
@@ -1024,6 +1077,7 @@ function seedUsers(){return FIRMA.id==='hk'?[
   :[{id:'u1',name:'Geschäftsführung',rolle:'Geschäftsführung'},{id:'u2',name:'Buchhaltung',rolle:'Buchhaltung'},{id:'u5',name:'Bauleitung',rolle:'Bauleitung / Vertrieb'},{id:'u6',name:'Arbeitssicherheit',rolle:'Arbeitssicherheit / SiGeKo'},{id:'u7',name:'Fuhrpark',rolle:'Fuhrpark'},{id:'u8',name:'Hotels & Reisen',rolle:'Hotels & Reisen'},{id:'u9',name:'Werkstatt',rolle:'Werkstatt'}]}
 const curUser=()=>{if(SRV.on&&SRV.user){const n=String(SRV.user).toLowerCase(),u=(S.users||[]).find(x=>String(x.name).toLowerCase().startsWith(n));return {id:u?u.id:'srv',name:u?u.name:SRV.user,rolle:SRV.rolle}}
   return (S.users||[]).find(u=>u.id===ui.user)||(S.users||[])[0]||{name:'',rolle:'Geschäftsführung'}};
+const GF=()=>(curUser()||{}).rolle==='Geschäftsführung';
 const allowed=k=>{const ro=curUser().rolle;if(!(ro in ROLES))return ['uebersicht','assistent','einstellungen'].includes(k);const r=ROLES[ro];return !r||['uebersicht','assistent','einstellungen'].includes(k)||r.includes(k)};
 function seedExtra(ops,W,d){
   const M=id=>ops.mitarbeiter.find(m=>m.id===id),LW=i=>addDays(W[0],-7+i);
@@ -1122,6 +1176,17 @@ function prognosePanel(b){const p=b.prognose;if(!p)return '';if(!p.delta)return 
   return `<section class="panel" style="border-color:var(--crit)"><div class="panelhead"><h3>Planabweichung</h3><span class="pill s-crit">${p.delta>0?p.delta+' Tag später':(-p.delta)+' Tag früher'}</span></div><p style="margin:0 0 10px">${esc(MA(p.by).name)} meldet am ${dfmt(p.t.slice(0,10))}: neues Ende voraussichtlich <b>${dfmt(neu)}</b>.</p>${cons.length?`<p class="label" style="margin:0 0 6px">Was sich dadurch ändert</p><ul class="bsl">${cons.map(c=>`<li class="no">${esc(c)}</li>`).join('')}</ul>`:''}<div class="inrow" style="margin-top:12px"><button class="btn primary small" data-act="prognOk" data-id="${b.id}">Plan anpassen und alle informieren</button><button class="btn small ghost" data-act="prognNo" data-id="${b.id}">Ignorieren</button></div></section>`}
 function bsExtraPanel(b){const fs=fzOf(b),hs=hotelsOf(b),si=b.sicherheit;if(!fs.length&&!hs.length&&!si)return '';
   return `<section class="panel"><h3>Fahrzeuge, Hotel, Arbeitsschutz</h3>${fs.length?`<p class="label" style="margin:0 0 6px">Fahrzeuge und Geräte</p><ul class="bsl">${fs.map(f=>`<li class="${fzWorst(f)==='ok'?'':'no'}">${esc(f.name)}${fzWorst(f)==='crit'?' <span class="pill s-crit">Prüfung abgelaufen</span>':fzWorst(f)==='warn'?' <span class="pill s-warn">bald fällig</span>':''}</li>`).join('')}</ul><p class="hint" style="margin:6px 0 12px">${b.freigabe?'Freigegeben von '+esc(b.freigabe.by)+' am '+dfmt(b.freigabe.t.slice(0,10)):'Freigabe durch den Fuhrpark steht noch aus.'}</p>`:''}${hs.map(h=>`<p style="margin:0 0 8px"><b>Hotel:</b> ${esc(h.hotel)} · ${esc(hotelLabel(h))}</p>`).join('')}${si?`<p style="margin:0"><b>Arbeitsschutz:</b> ${si.gbu?'Gefährdungsbeurteilung ✓':'Gefährdungsbeurteilung fehlt'} · ${si.sigeko?'SiGeKo ✓':'SiGeKo offen'} · ${si.unterweisung?'Unterweisung vor Ort ✓':'Unterweisung vor Ort offen'}</p>`:''}</section>`}
+/* Arbeitsschutz in der Mitarbeiter-App: Check vor Arbeitsbeginn (je Tag), Gefahr melden */
+const SICHER_PUNKTE=['Schutzausrüstung an: Atemschutz (mind. FFP2, bei viel Staub FFP3/P3), Gehörschutz, Schutzbrille, Sicherheitsschuhe','Absaugung bzw. Wasser läuft, Staubsauger Klasse H bereit','Leitungen im Boden/in der Wand geklärt, Arbeitsbereich abgesperrt','Kabel, Stecker und Baustromverteiler mit FI-Schalter geprüft','Verbrennungsmotor in Räumen? Nur mit Lüftung bzw. Abgasabsaugung und CO-Warner'];
+const FOTO_HINWEIS='Nur Baustelle und Arbeit fotografieren: keine Unbeteiligten, keine Kennzeichen, keine fremden Unterlagen. Nach dem Senden das Foto vom Handy löschen.';
+function appSafety(b,m){const t=today();if(b.von>t||b.bis<t)return '';
+  const s=(b.sicher||{})[m.id],ok=s&&s.datum===t,k=b.id,n=SICHER_PUNKTE.filter((x,i)=>(ui.sich||{})[k+'|'+i]).length;
+  const gef=`<details class="notice"><summary><b>Gefahr oder Beinahe-Unfall melden</b></summary><p style="margin:6px 0">Bei Verletzten zuerst Notruf <b>112</b>, dann Vorgesetzten anrufen. Unfälle immer ins Verbandbuch.</p><div class="inrow"><input id="app-g-${b.id}" placeholder="Was ist passiert oder droht?" aria-label="Gefahr beschreiben"><button class="btn small" data-act="appGefahr" data-id="${b.id}">Melden</button></div></details>`;
+  if(ok)return `<div class="notice ok"><b>Sicherheits-Check heute ✓</b> bestätigt um ${esc(String(s.t||'').slice(11,16))} Uhr</div>`+gef;
+  return `<div class="notice crit"><b>Vor Arbeitsbeginn: Sicherheits-Check</b><div class="checks" style="margin-top:8px">${SICHER_PUNKTE.map((x,i)=>`<label><input type="checkbox" data-sich="${k}" data-i="${i}" ${(ui.sich||{})[k+'|'+i]?'checked':''}> ${esc(x)}</label>`).join('')}</div>
+    <div style="margin-top:8px"><button class="btn small primary" data-act="sichOk" data-id="${b.id}" ${n<SICHER_PUNKTE.length?'disabled':''}>Alles geprüft, Arbeit beginnt</button></div><p class="hint" style="margin:6px 0 0">Fehlt etwas oder ist unklar? Nicht anfangen, Büro anrufen.</p></div>`+gef}
+function appUnterweisung(m){const n=m.unterweisung?addDays(m.unterweisung,365):'';if(n&&n>=today())return '';
+  return `<div class="notice warn"><b>Arbeitsschutz-Unterweisung ${m.unterweisung?'fällig seit '+dfmt(n):'fehlt'}</b>Bitte im Büro melden. Ohne gültige Unterweisung nicht an Maschinen arbeiten (§ 12 ArbSchG).</div>`}
 function appExtra(b,m){const t=today(),tr=b.trupp&&TR(b.trupp),lead=tr?tr.leiter===m.id:true;let h='';
   hotelsOf(b).filter(x=>x.mids.includes(m.id)&&x.schritte.codeGesendet).forEach(x=>{h+=`<div class="notice"><b>Hotel: ${esc(x.hotel)}</b>Buchungsnummer ${esc(x.schritte.nr)}${x.code?'<p>'+esc(x.code)+'</p>':''}</div>`});
   if(lead&&b.bis>=t&&b.von<=addDays(t,3)){const p=b.prognose;h+=`<div class="notice"><b>Werdet ihr am ${dfmt(b.bis)} fertig?</b>${p?`<p>Gemeldet: ${p.delta===0?'wie geplant':p.delta>0?p.delta+' Tag später':(-p.delta)+' Tag früher'}</p>`:''}<div class="inrow" style="margin-top:8px"><button class="btn small" data-act="progn" data-id="${b.id}" data-v="0">Wie geplant</button><button class="btn small" data-act="progn" data-id="${b.id}" data-v="-1">1 Tag früher</button><button class="btn small" data-act="progn" data-id="${b.id}" data-v="1">1 Tag später</button></div></div>`}
@@ -1299,7 +1364,7 @@ function kundeForm(){return `<form class="panel" id="kuform" novalidate><h3>Neue
   <div class="field"><label for="ku-f">Firma</label><input id="ku-f"></div><div class="field"><label for="ku-n">Ansprechpartner / Name *</label><input id="ku-n"></div>
   <div class="field"><label for="ku-m">E-Mail</label><input id="ku-m" type="email"></div><div class="field"><label for="ku-t">Telefon</label><input id="ku-t" type="tel"></div>
   <div class="field"><label for="ku-s">Straße, Nr.</label><input id="ku-s"></div><div class="field"><label for="ku-o">PLZ, Ort</label><input id="ku-o" placeholder="35260 Stadtallendorf"></div>
-  <div class="field"><label for="ku-u">USt-IdNr.</label><input id="ku-u"></div><div class="field"><label for="ku-q">Woher kennt er uns?</label><select id="ku-q"><option>Telefon</option><option>E-Mail</option><option>Webseite</option><option>Weiterempfehlung</option><option>Kaltakquise</option><option>Altkunde</option><option>Partnerfirma</option></select></div>
+  <div class="field"><label for="ku-u">USt-IdNr.</label><input id="ku-u"></div><div class="field full"><label class="check"><input type="checkbox" id="ku-13b"> Kunde erbringt selbst Bauleistungen (Bauunternehmen, Nachweis z. B. USt 1 TG): Rechnungen über Bauleistungen ohne USt nach § 13b UStG</label></div><div class="field"><label for="ku-q">Woher kennt er uns?</label><select id="ku-q"><option>Telefon</option><option>E-Mail</option><option>Webseite</option><option>Weiterempfehlung</option><option>Kaltakquise</option><option>Altkunde</option><option>Partnerfirma</option></select></div>
   </div><div class="formfoot" style="margin-top:12px"><button class="btn primary" type="submit">Kunde speichern</button><span class="err" id="ku-err" role="alert"></span></div></form>`}
 function vorgangForm(){return `<form class="panel" id="vgform" novalidate><h3>Neue Anfrage oder neues Angebot</h3>
   <div class="ki" style="margin:0 0 14px"><div class="kh"><span class="kidot"></span>Angebotshilfe: einfach sagen oder schreiben</div><div class="field full"><label for="vg-st">Stichworte (Deutsch oder Türkisch)</label><textarea id="vg-st" placeholder="z. B. Frankfurt Logistikhalle 800 m² Beton fräsen 2 cm, Strom bauseits, Kunde Müller Bau"></textarea></div><div class="inrow">${dictBtn('vg-st')}<button type="button" class="btn small primary" data-act="aiStich">Daraus ausfüllen</button><span class="muted" id="vg-sthint" style="font-size:.85rem">${esc(ui.stHint||'')}</span></div></div>
@@ -1674,8 +1739,8 @@ function renderSite(){
           <div class="field full"><label for="f-notiz">Hinweise</label><textarea id="f-notiz" placeholder="Zufahrt, Strom und Wasser vor Ort, Betriebszeiten …"></textarea></div>
           <div class="field full"><label for="f-fotos">Fotos</label><input id="f-fotos" type="file" accept="image/*" multiple><div class="thumbs" id="thumbs">${ui.fotos.map(f=>`<img src="${f}" alt="Hochgeladenes Foto">`).join('')}</div></div>
         </div></fieldset>
-      <label class="check"><input type="checkbox" id="f-dsgvo"> Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage gespeichert werden. *</label>
-      <div class="formfoot"><button class="btn primary" type="submit">Anfrage senden</button><button class="btn ghost" type="button" data-act="demoFill">Beispiel ausfüllen</button><span class="err" id="formerr" role="alert"></span></div>
+      <p class="muted" style="font-size:.85rem;margin:0">Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten und ein Angebot zu erstellen (Art. 6 Abs. 1 lit. b DSGVO). Kommt kein Auftrag zustande, löschen wir sie nach spätestens 12 Monaten. Mehr in der <a href="datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
+      <div class="formfoot"><button class="btn primary" type="submit">Anfrage senden</button>${SRV.on?'':'<button class="btn ghost" type="button" data-act="demoFill">Beispiel ausfüllen</button>'}<span class="err" id="formerr" role="alert"></span></div>
     </form>
   </div></section>`);
 }
@@ -1723,7 +1788,7 @@ function siteShell(formPart){
   <footer class="sitefoot"><div class="wrap">
     <div><b>${esc(FIRMA.name)}</b><br>${esc(FIRMA.strasse)} · ${esc(FIRMA.ort)}</div>
     <div>Tel. ${esc(FIRMA.tel)}<br>${esc(FIRMA.mail)}</div>
-    <div>Impressum · Datenschutz · AGB<br><span>Platzhalter</span></div>
+    <div><a href="impressum">Impressum</a> · <a href="datenschutz">Datenschutz</a></div>
   </div></footer>`;
 }
 
@@ -1828,8 +1893,9 @@ function viewFreigaben(){
   const card=o=>{const v=o.vid?byId(o.vid):null;return `<section class="panel out" id="out-${o.id}"><div class="outmeta"><span class="pill s-warn">${esc(o.typ)}</span><span class="chip">${o.von==='KI'?'Entwurf der KI':'Entwurf aus dem Büro'}</span>${v?`<button class="linkbtn" data-act="open" data-id="${v.id}">${v.id} · ${esc(kName(v.kunde))}</button>`:''}<span class="muted mono" style="margin-left:auto;font-size:.8rem">${dfmt(o.t.slice(0,10))} ${esc(o.t.slice(11))}</span></div>
     <dl class="kv"><dt>An</dt><dd>${esc(o.an)}</dd><dt>Betreff</dt><dd><b>${esc(o.betreff.split('{RE}').join('[Nr. beim Senden]'))}</b></dd>${v&&(o.typ==='Angebot'||o.typ==='Rechnung')?`<dt>Betrag</dt><dd>${eur(sums(v).brutto)} brutto</dd>`:''}</dl>
     <label class="label" for="ot-${o.id}">Nachricht, kann bearbeitet werden${o.typ==='Rechnung'?' ({RE} wird zur Rechnungsnummer)':''}</label><textarea id="ot-${o.id}">${esc(o.text)}</textarea>${aiOutBar(o)}
-    <div class="inrow"><button class="btn primary" data-act="outOk" data-id="${o.id}">${isMail(o.an)?'Freigeben und E-Mail öffnen':'Freigeben'}</button><button class="btn ghost" data-act="outNo" data-id="${o.id}">Verwerfen</button>${v&&(o.typ==='Angebot'||o.typ==='Auftragsbestätigung'||o.typ==='Rechnung')?`<button class="btn ghost" data-act="openDoc" data-id="${v.id}" data-v="${o.typ==='Angebot'?'AN':o.typ==='Rechnung'?'RE':'AU'}">Anhang ansehen</button>`:''}</div></section>`};
+    <div class="inrow"><button class="btn primary" data-act="outOk" data-id="${o.id}">${isMail(o.an)?(SRV.on&&SRV.smtp?'Freigeben und senden':'Freigeben und E-Mail öffnen'):'Freigeben'}</button><button class="btn ghost" data-act="outNo" data-id="${o.id}">Verwerfen</button>${v&&(o.typ==='Angebot'||o.typ==='Auftragsbestätigung'||o.typ==='Rechnung')?`<button class="btn ghost" data-act="openDoc" data-id="${v.id}" data-v="${o.typ==='Angebot'?'AN':o.typ==='Rechnung'?'RE':'AU'}">Anhang ansehen</button>`:''}</div></section>`};
   return `<div class="pagehead"><div><div class="label">Nichts geht ohne dich raus</div><h2>Freigaben</h2></div></div>
+  ${ui.outMsg?`<div class="notice ${ui.outMsg.ok?'':'crit'}" role="status"><b>${esc(ui.outMsg.t)}</b>${ui.outMsg.ok?'':`<div class="inrow" style="margin-top:8px"><button class="btn small" data-act="outMailto" data-id="${esc(ui.outMsg.id)}">Mit E-Mail-Programm senden</button></div>`}</div>`:''}
   <div class="notice"><b>So arbeitet die KI mit</b>Die KI liest E-Mails, legt Vorgänge an und schreibt Rückfragen, Angebote, Auftragsbestätigungen und Bestellungen vor. Alles, was an Kunden oder Lieferanten geht, landet hier und wird erst nach deinem Klick verschickt.</div>
   ${off.length?off.map(card).join(''):'<div class="panel"><p class="muted" style="margin:0">Nichts zu prüfen.</p></div>'}
   ${done.length?`<section class="panel" style="padding:6px 8px"><div class="tablebox"><table><thead><tr><th>Gesendet</th><th>Art</th><th>An</th><th>Betreff</th><th>Status</th></tr></thead><tbody>${done.map(o=>`<tr><td class="mono">${dfmt((o.gesendet||o.t).slice(0,10))}</td><td>${esc(o.typ)}</td><td>${esc(o.an)}</td><td>${esc(o.betreff)}</td><td>${o.status==='gesendet'?'<span class="pill s-ok">Gesendet</span>':'<span class="chip">Verworfen</span>'}</td></tr>`).join('')}</tbody></table></div></section>`:''}`;
@@ -1902,7 +1968,10 @@ function viewVorgang(v){
       <section class="panel"><h3>Anfrage</h3><dl class="facts">
         <dt>Kunde</dt><dd><b>${esc(kName(k))}</b>${k.typ==='Firma'?' · '+esc(k.name):''}</dd><dt>Kontakt</dt><dd>${esc(k.mail)} · ${esc(k.tel)||'–'}</dd>
         <dt>Adresse</dt><dd>${esc([k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '))||'–'}</dd>
-        <dt>Leistung</dt><dd>${esc(v.leistung)||'–'}</dd><dt>Untergrund</dt><dd>${esc(v.untergrund)||'–'}</dd>
+        <dt>Leistung</dt><dd>${esc(v.leistung)||'–'}</dd>
+        ${isPrivat(v)&&v.typ!=='Werkstatt'?`<dt>Widerruf</dt><dd>${v.dat.AU?'Frist bis '+dfmt(wrEnde(v)):'Belehrung steht im Angebot'}${v.widerruf&&v.widerruf.frueh?` · Früher Beginn verlangt am ${dfmt(v.widerruf.frueh.datum)} (${esc(v.widerruf.frueh.wie)}) <button class="linkbtn" data-act="vFrueh" data-id="${v.id}" data-v="0">zurücknehmen</button>`:` · <button class="linkbtn" data-act="vFrueh" data-id="${v.id}" data-v="1">Kunde verlangt früheren Beginn</button>`}${wrProblem(v)?' <span class="chip crit">Einsatz liegt in der Widerrufsfrist</span>':''}${ui.fruehArm===v.id?`<div class="notice warn" style="margin-top:6px"><b>Nur bestätigen, wenn die Erklärung des Kunden vorliegt</b><p style="margin:4px 0">Der Kunde muss den Satz aus dem Angebot per E-Mail oder unterschrieben geschickt haben. Die Erklärung im Projekt-Ordner ablegen. Ohne sie muss er bei Widerruf nichts zahlen.</p><div class="inrow"><select id="fr-wie" aria-label="Wie liegt die Erklärung vor?"><option>per E-Mail</option><option>unterschrieben auf Papier</option></select><button class="btn small primary" data-act="vFrueh" data-id="${v.id}" data-v="1">Erklärung liegt vor</button></div></div>`:''}</dd>`:''}
+        <dt>Umsatzsteuer</dt><dd>${taxMode(v)==='13b'?'§ 13b UStG: Kunde schuldet die Steuer':S.settings.mwst+' % (normal)'}${v.nr.RE?'':` <button class="linkbtn" data-act="vSteuer" data-id="${v.id}">ändern</button>`}${taxMode(v)==='13b'&&!k.ustid?' <span class="chip">USt-IdNr. des Kunden fehlt</span>':''}</dd>
+        <dt>Untergrund</dt><dd>${esc(v.untergrund)||'–'}</dd>
         ${v.flaeche?`<dt>Fläche</dt><dd>${fmtN(v.flaeche)} m²</dd>`:''}${v.menge?`<dt>Menge</dt><dd>${esc(v.menge)}</dd>`:''}${v.masse?`<dt>Maße</dt><dd>${esc(v.masse)}</dd>`:''}
         <dt>Wunschtermin</dt><dd>${esc(ter)}</dd><dt>Eingang</dt><dd>${dfmt(v.dat.V)} per ${esc(v.quelle)}</dd><dt>Hinweise</dt><dd>${esc(v.notiz)||'–'}</dd>${k.ustid?`<dt>USt-IdNr.</dt><dd class="mono">${esc(k.ustid)}</dd>`:''}</dl>
         ${ki}${antw}${v.fotos.length?`<div class="thumbs" style="margin-top:14px">${v.fotos.map(f=>`<img src="${f}" alt="Foto">`).join('')}</div>`:''}
@@ -1917,7 +1986,7 @@ function viewVorgang(v){
         ${v.pos.length?'':`<tr><td colspan="6" class="muted">Noch keine Positionen.</td></tr>`}
         </tbody></table></div>
         ${locked?'<p class="muted" style="font-size:.85rem;margin:10px 0 0">Rechnung ist erstellt oder in Freigabe. Änderungen nur über Storno (GoBD).</p>':`<div style="margin-top:10px"><button class="btn small" data-act="addpos">+ Position</button></div>`}
-        <div class="totals"><span class="muted">Netto</span><span class="num">${eur(s.netto)}</span><span class="muted">MwSt. ${S.settings.mwst} %</span><span class="num">${eur(s.mwst)}</span><span class="g">Brutto</span><span class="num g">${eur(s.brutto)}</span></div>
+        <div class="totals"><span class="muted">Netto</span><span class="num">${eur(s.netto)}</span><span class="muted">${taxMode(v)==='13b'?'USt (§ 13b: schuldet Kunde)':'MwSt. '+S.settings.mwst+' %'}</span><span class="num">${eur(s.mwst)}</span><span class="g">Brutto</span><span class="num g">${eur(s.brutto)}</span></div>
       </section>`:''}
       ${ausf}
     </div>
@@ -2004,118 +2073,191 @@ function payPanel(v,s){
       </div>`:''}
     <span class="err" role="alert">${esc(ui.payErr)}</span>
     <div><button class="btn primary" data-act="zahlung" data-id="${v.id}" ${tooHigh?'disabled':''}>Zahlung buchen</button></div>
+    <details class="storno"${ui.stArm===v.id?' open':''}><summary>Rechnung fehlerhaft? Stornieren</summary>
+      <p class="muted" style="font-size:.88rem">Eine gestellte Rechnung darf nicht geändert oder gelöscht werden (GoBD). Stattdessen entsteht eine Stornorechnung mit eigener Nummer, die die alte Rechnung aufhebt. Danach kannst du korrigieren und eine neue Rechnung stellen. Beide Dokumente bleiben gespeichert.</p>
+      <div class="field"><label for="st-grund">Grund der Stornierung</label><input id="st-grund" value="${esc(ui.stGrund||'')}" placeholder="z. B. falsche Menge, falsche Anschrift"></div>
+      <span class="err" role="alert">${esc(ui.stErr||'')}</span>
+      <div><button class="btn small ${ui.stArm===v.id?'danger':''}" data-act="reStorno" data-id="${v.id}">${ui.stArm===v.id?'Ja, Rechnung '+esc(v.nr.RE)+' jetzt stornieren':'Stornorechnung erstellen'}</button></div>
+    </details>
   </section>`;
 }
 function bausteine(){return (S.textbausteine||DEF_BAUSTEINE).map(x=>x.replace(/\{wartezeit\}/g,eur(+S.settings.wartezeit||299)))}
-function docText(v,type){const s=sums(v),k=v.kunde,T={AN:'Angebot',AU:'Auftragsbestätigung',BS:'Bauseitige Leistungen',LS:v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein',RE:'Rechnung'}[type],pr=type==='AN'||type==='AU'||type==='RE';
+/* Widerrufsbelehrung für Verbraucher (§§ 312b, 312c, 312g, 355, 356, 357a BGB; Muster nach Anlage 1 und 2 zu Art. 246a EGBGB, Fassung für Dienstleistungen).
+   Gilt für Privatkunden bei Verträgen außerhalb der Geschäftsräume (z. B. Besichtigung vor Ort) und im Fernabsatz (E-Mail, Telefon). */
+const FRUEH_TEXT='Ich verlange ausdrücklich, dass Sie vor Ablauf der Widerrufsfrist mit der Ausführung der beauftragten Leistungen beginnen. Mir ist bekannt, dass ich bei einem Widerruf einen angemessenen Betrag für die bis dahin erbrachten Leistungen zahle und dass mein Widerrufsrecht bei vollständiger Erfüllung des Vertrags erlischt.';
+function widerrufBlocks(v,type){if(!isPrivat(v)||(type!=='AN'&&type!=='AU'))return [];
+  const an=FIRMA.name+', '+FIRMA.strasse+', '+FIRMA.ort+', Telefon '+FIRMA.tel+', E-Mail '+FIRMA.mail;
+  const B=[['Widerrufsbelehrung',[
+    'Widerrufsrecht',
+    'Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.',
+    'Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.',
+    'Um Ihr Widerrufsrecht auszuüben, müssen Sie uns ('+an+') mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.',
+    'Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.',
+    'Folgen des Widerrufs',
+    'Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.',
+    'Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen sollen, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.']]];
+  const fr=v.widerruf&&v.widerruf.frueh;
+  if(type==='AN')B.push(['Beginn vor Ablauf der Widerrufsfrist',['Ohne weitere Erklärung beginnen wir frühestens nach Ablauf der Widerrufsfrist. Sollen wir früher beginnen, schreiben Sie uns bei der Beauftragung bitte (per E-Mail oder unterschrieben):','„'+FRUEH_TEXT+'“']]);
+  if(type==='AU')B.push(['Beginn der Arbeiten',[fr?'Sie haben am '+dfmt(fr.datum)+' ('+fr.wie+') verlangt, dass wir vor Ablauf der Widerrufsfrist beginnen, und bestätigt, dass Ihnen die Folgen bekannt sind: „'+FRUEH_TEXT+'“ Wir bestätigen den Beginn am '+dfmt(v.ausf&&v.ausf.von)+'.':'Die Widerrufsfrist endet am '+dfmt(addDays(v.dat.AU||today(),14))+'. Vorher beginnen wir nur, wenn Sie es ausdrücklich verlangen (siehe Angebot).']]);
+  B.push(['Muster-Widerrufsformular',['(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)','– An '+FIRMA.name+', '+FIRMA.strasse+', '+FIRMA.ort+', E-Mail '+FIRMA.mail+':','– Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)','– Bestellt am (*)/erhalten am (*)','– Name des/der Verbraucher(s)','– Anschrift des/der Verbraucher(s)','– Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)','– Datum','(*) Unzutreffendes streichen.']]);
+  return B}
+const wrEnde=v=>v.dat&&v.dat.AU?addDays(v.dat.AU,14):'';
+const wrProblem=v=>isPrivat(v)&&v.ausf&&v.ausf.von&&wrEnde(v)&&v.ausf.von<=wrEnde(v)&&!(v.widerruf&&v.widerruf.frueh);
+/* Anfragen ohne Auftrag, seit 12 Monaten ohne Bewegung (Datenschutz: Speicherbegrenzung, Art. 5 Abs. 1 lit. e DSGVO) */
+function altAnfragen(){const grenze=addDays(today(),-365);return S.vorgaenge.filter(v=>v.status<4&&!v.nr.AU&&!v.nr.RE&&!(v.storniert||[]).length&&!v.beispiel&&(((v.log||[]).map(l=>String(l.t||'').slice(0,10)).sort().pop())||(v.dat&&v.dat.V)||'9999')<grenze)}
+function docText(v,type){{const sv=stView(v,type);if(sv)return docText(sv[0],sv[1])}const s=sums(v),k=v.kunde,T={AN:'Angebot',AU:'Auftragsbestätigung',BS:'Bauseitige Leistungen',LS:v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein',RE:'Rechnung'}[type],pr=type==='AN'||type==='AU'||type==='RE';
   const L=[FIRMA.name+' · '+FIRMA.strasse+' · '+FIRMA.ort,'',...[k.typ==='Firma'?k.firma:'',k.name,k.strasse,((k.plz||'')+' '+(k.ort||'')).trim()].filter(Boolean),'',T+' '+(type==='BS'?v.nr.AU:v.nr[type]||'')+' vom '+dfmt(type==='BS'?v.dat.AU:v.dat[type]),'Objekt: '+v.objekt,'','Sehr geehrte Damen und Herren,',type==='AN'&&v.angebotText?v.angebotText:'',''];
   if(type==='BS')v.ausf.bauseits.forEach(x=>L.push('- '+BAUSEITS[x]));
   else v.pos.forEach((p,i)=>L.push((i+1)+'. '+p.text+' | '+fmtN(p.menge)+' '+p.einheit+(pr?' x '+eur(p.preis)+' = '+eur(p.menge*p.preis):'')));
-  if(pr)L.push('','Summe netto: '+eur(s.netto),'zzgl. '+S.settings.mwst+' % MwSt.: '+eur(s.mwst),'Gesamtbetrag: '+eur(s.brutto));
+  if(pr)L.push('','Summe netto: '+eur(s.netto),taxMode(v)==='13b'?'Umsatzsteuer: 0,00 € (Steuerschuldnerschaft des Leistungsempfängers)':'zzgl. '+S.settings.mwst+' % USt.: '+eur(s.mwst),'Gesamtbetrag: '+eur(s.brutto));
+  if(type==='RE')L.push('Leistungszeitraum: '+leistungText(v)+(v.kunde.ustid?' · Ihre USt-IdNr.: '+v.kunde.ustid:''));
+  steuerHinweise(v,type).forEach(h=>L.push('',h));
   if(type==='AN')L.push('',...bausteine());
-  if(type==='RE')L.push('','Zahlbar ohne Abzug bis '+dfmt(v.dat.faellig)+'.','IBAN '+FIRMA.iban+' · BIC '+FIRMA.bic);
+  widerrufBlocks(v,type).forEach(([h,ps])=>L.push('','— '+h.toUpperCase()+' —',...ps));
+  if(type==='RE'&&v._st)L.push('','Storno zur Rechnung '+v._st.zuRE+' vom '+dfmt(v._st.zuDat)+'. Grund: '+v._st.grund+'.','Die Rechnung '+v._st.zuRE+' ist damit aufgehoben. Bereits gezahlte Beträge verrechnen oder erstatten wir.');
+  else if(type==='RE')L.push('','Zahlbar ohne Abzug bis '+dfmt(v.dat.faellig)+'.','IBAN '+FIRMA.iban+' · BIC '+FIRMA.bic);
   L.push('','Mit freundlichen Grüßen',FIRMA.name);return L.filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n')}
-let JSPDF=null;function loadPdf(){if(JSPDF)return Promise.resolve(JSPDF);return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=()=>{JSPDF=window.jspdf&&window.jspdf.jsPDF;JSPDF?ok(JSPDF):no(new Error('PDF'))};s.onerror=()=>no(new Error('PDF'));document.head.appendChild(s)})}
+let JSPDF=null;function loadPdf(){if(JSPDF)return Promise.resolve(JSPDF);return new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/jspdf.umd.min.js';s.onload=()=>{JSPDF=window.jspdf&&window.jspdf.jsPDF;JSPDF?ok(JSPDF):no(new Error('PDF'))};s.onerror=()=>no(new Error('PDF'));document.head.appendChild(s)})}
 async function makePdf(v,type){const P=await loadPdf(),d=new P({unit:'mm',format:'a4'});const lines=docText(v,type).split('\n');let y=18;d.setFontSize(10);
   lines.forEach((ln,i)=>{const w=d.splitTextToSize(ln||' ',180);if(y+w.length*5>285){d.addPage();y=18}if(i===6){d.setFont(undefined,'bold');d.setFontSize(13)}d.text(w,15,y);if(i===6){d.setFont(undefined,'normal');d.setFontSize(10)}y+=w.length*5+(i===6?3:0)});
   d.setFontSize(7.5);d.text([FIRMA.name+' · '+FIRMA.hrb+' · USt-IdNr. '+FIRMA.ustid,'Geschäftsführung: '+FIRMA.gf+' · Tel. '+FIRMA.tel+' · '+FIRMA.mail],15,288);return d.output('blob')}
 async function saveFile(name,data){try{if(DL){await DL.save({filename:name,data});ui.docHint='Gespeichert: '+name}else{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/plain'}));a.download=name;a.click();ui.docHint='Heruntergeladen: '+name}}catch(err){ui.docHint=err&&err.code==='declined'?'Abgebrochen.':'Speichern geht hier nicht. Bitte „Text kopieren“ nutzen.'}render()}
 function docBar(v,type){if(type==='XML')return '';return `<div class="inrow" style="margin:0 0 10px;flex-wrap:wrap"><button class="btn small primary" data-act="docCopy" data-id="${v.id}" data-v="${type}">Text kopieren</button><button class="btn small" data-act="docPdf" data-id="${v.id}" data-v="${type}">Als PDF speichern</button><button class="btn small" data-act="docTxt" data-id="${v.id}" data-v="${type}">Als Textdatei</button>${ui.docHint?`<span class="muted" style="font-size:.85rem">${esc(ui.docHint)}</span>`:''}</div>${ui.docFallback===v.id+type?`<textarea readonly style="width:100%;min-height:180px;font:inherit;font-size:.85rem" aria-label="Text zum Kopieren">${esc(docText(v,type))}</textarea>`:''}`}
+/* Stornorechnung: zeigt die alte Rechnung mit negativen Mengen, eigener Nummer und Bezug auf das Original */
+function stView(v,type){const m=/^S([TX])(\d+)$/.exec(type||'');if(!m)return null;const x=(v.storniert||[])[+m[2]];if(!x)return null;
+  const pv=Object.assign({},v,{pos:x.pos.map(p=>Object.assign({},p,{menge:-(+p.menge||0)})),steuer:x.steuer,nr:Object.assign({},v.nr,{RE:x.nr}),dat:Object.assign({},v.dat,{RE:x.dat,faellig:x.dat}),status:7,_st:x});
+  return [pv,m[1]==='X'?'XML':'RE']}
 function docTabs(v){
   const t=[];
   if(v.nr.AN&&v.pos.length)t.push(['AN','Angebot']);
   if(v.nr.AU)t.push(['AU','Auftragsbestätigung']);
   if(v.ausf&&v.ausf.bauseits&&v.ausf.bauseits.length&&v.ausf.von)t.push(['BS','Bauseitige Leistungen']);
   if(v.nr.LS)t.push(['LS',v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein']);
+  (v.storniert||[]).forEach((x,i)=>{t.push(['ST'+i,'Storno '+x.nr]);if(v.kunde.typ==='Firma')t.push(['SX'+i,'Storno-XML'])});
   if(v.nr.RE){t.push(['RE','Rechnung']);if(v.kunde.typ==='Firma')t.push(['XML','E-Rechnung ('+S.settings.format+')'])}
   return t;
 }
 function renderDoc(v,type){
-  if(type==='XML'){return `<div class="xmlhead"><p class="muted" style="margin:0;font-size:.9rem">Vereinfachte Vorschau der maschinenlesbaren Rechnung (UN/CEFACT CII, EN 16931). Im echten System wird sie vor dem Versand geprüft (KoSIT-Validator).</p><button class="btn small" data-act="copyxml">XML kopieren</button></div><pre class="xml" id="xmlpre">${esc(buildXml(v))}</pre>`}
+  {const sv=stView(v,type);if(sv)return renderDoc(sv[0],sv[1])}
+  if(type==='XML'){const P=xmlProblems(v);return `<div class="xmlhead"><p class="muted" style="margin:0;font-size:.9rem">Elektronische Rechnung (${esc(S.settings.format)}, EN 16931, CII). Diese XML-Datei ist die eigentliche Rechnung an Firmen: als Anhang mitschicken und im Original aufbewahren. Vor dem ersten echten Versand einmal mit dem KoSIT-Validator prüfen lassen.</p><div class="inrow"><button class="btn small primary" data-act="xmlDl" data-id="${v.id}">XML herunterladen</button><button class="btn small" data-act="copyxml">XML kopieren</button></div></div>${P.length?`<div class="notice warn"><b>Vor dem Versand ergänzen</b><ul class="bsl">${P.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<p class="muted" style="font-size:.85rem">Pflichtangaben vollständig.</p>'}<pre class="xml" id="xmlpre">${esc(buildXml(v))}</pre>`}
   const s=sums(v),k=v.kunde;
-  const title={AN:'Angebot',AU:'Auftragsbestätigung',BS:'Bauseitige Leistungen',LS:v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein',RE:'Rechnung'}[type];
+  const title={AN:'Angebot',AU:'Auftragsbestätigung',BS:'Bauseitige Leistungen',LS:v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein',RE:v._st?'Stornorechnung':'Rechnung'}[type];
   const nr=type==='BS'?v.nr.AU:v.nr[type],dat=type==='BS'?v.dat.AU:v.dat[type];
   const prices=type==='AN'||type==='AU'||type==='RE';
-  const intro={AN:'vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen folgende Leistungen an:',AU:'vielen Dank für Ihren Auftrag. Wir bestätigen die Ausführung folgender Leistungen:',BS:'für die Ausführung vom '+dfmt(v.ausf&&v.ausf.von)+' bis '+dfmt(v.ausf&&v.ausf.bis)+' bitten wir Sie, bauseits Folgendes bereitzustellen:',LS:v.typ==='Baustelle'?'die beauftragten Leistungen wurden wie folgt ausgeführt und gemeinsam abgenommen:':'wir liefern Ihnen folgende Teile nach Bearbeitung zurück:',RE:'für unsere Leistungen erlauben wir uns zu berechnen:'}[type];
+  const intro={AN:'vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen folgende Leistungen an:',AU:'vielen Dank für Ihren Auftrag. Wir bestätigen die Ausführung folgender Leistungen:',BS:'für die Ausführung vom '+dfmt(v.ausf&&v.ausf.von)+' bis '+dfmt(v.ausf&&v.ausf.bis)+' bitten wir Sie, bauseits Folgendes bereitzustellen:',LS:v.typ==='Baustelle'?'die beauftragten Leistungen wurden wie folgt ausgeführt und gemeinsam abgenommen:':'wir liefern Ihnen folgende Teile nach Bearbeitung zurück:',RE:v._st?'hiermit stornieren wir unsere Rechnung '+v._st.zuRE+' vom '+dfmt(v._st.zuDat)+' vollständig. Grund: '+v._st.grund+'.':'für unsere Leistungen erlauben wir uns zu berechnen:'}[type];
   const body=type==='BS'?`<ul>${v.ausf.bauseits.map(x=>`<li>${esc(BAUSEITS[x])}</li>`).join('')}</ul><p>Fehlen diese Leistungen am Ausführungstag, können Wartezeiten und Mehrkosten entstehen.</p>`
     :`<table><thead><tr><th>Pos.</th><th>Leistung</th><th class="num">Menge</th>${prices?'<th class="num">Einzelpreis</th><th class="num">Gesamt</th>':''}</tr></thead>
     <tbody>${v.pos.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.text)}</td><td class="num">${fmtN(p.menge)} ${esc(p.einheit)}</td>${prices?`<td class="num">${eur(p.preis)}</td><td class="num">${eur(p.menge*p.preis)}</td>`:''}</tr>`).join('')}</tbody></table>
-    ${prices?`<div class="tot"><span>Summe netto</span><span class="num">${eur(s.netto)}</span><span>zzgl. ${S.settings.mwst} % MwSt.</span><span class="num">${eur(s.mwst)}</span><span class="g">Gesamtbetrag</span><span class="num g">${eur(s.brutto)}</span></div>`:''}`;
+    ${prices?`<div class="tot"><span>Summe netto</span><span class="num">${eur(s.netto)}</span><span>${taxMode(v)==='13b'?'Umsatzsteuer (§ 13b UStG)':'zzgl. '+S.settings.mwst+' % USt.'}</span><span class="num">${eur(s.mwst)}</span><span class="g">Gesamtbetrag</span><span class="num g">${eur(s.brutto)}</span></div>`:''}`;
   return `<div class="paperbox"><article class="paper" aria-label="${title}">
     <div class="ph"><div><b>${esc(FIRMA.name)}</b><br>${esc(FIRMA.strasse)}<br>${esc(FIRMA.ort)}</div><div style="text-align:right">Tel. ${esc(FIRMA.tel)}<br>${esc(FIRMA.mail)}${type==='RE'&&v.status===8?'<br><br><span class="stamp">BEZAHLT</span>':''}</div></div>
     <div class="top"><div class="addr"><div class="sender">${esc(FIRMA.name)} · ${esc(FIRMA.strasse)} · ${esc(FIRMA.ort)}</div>${k.typ==='Firma'?esc(k.firma)+'<br>'+esc(k.name):esc(k.name)}<br>${esc(k.strasse)}<br>${esc(k.plz)} ${esc(k.ort)}</div>
-      <div class="meta"><span>${type==='BS'?'Zu Auftrag':title+'-Nr.'}</span><b class="mono">${esc(nr)}</b><span>Datum</span><span class="mono">${dfmt(dat)}</span><span>Vorgang</span><span class="mono">${v.id}</span>${type==='RE'?`<span>Leistungsdatum</span><span class="mono">${dfmt(v.dat.LS)}</span>`:''}${k.ustid?`<span>Ihre USt-IdNr.</span><span class="mono">${esc(k.ustid)}</span>`:''}</div></div>
+      <div class="meta"><span>${type==='BS'?'Zu Auftrag':title+'-Nr.'}</span><b class="mono">${esc(nr)}</b><span>Datum</span><span class="mono">${dfmt(dat)}</span><span>Vorgang</span><span class="mono">${v.id}</span>${type==='RE'?`<span>Leistungszeitraum</span><span class="mono">${leistungText(v)}</span><span>Kunden-Nr.</span><span class="mono">${esc(v.kunde.nr||'–')}</span>`:''}${k.ustid?`<span>Ihre USt-IdNr.</span><span class="mono">${esc(k.ustid)}</span>`:''}</div></div>
     <h4>${title}</h4>
     <p>Sehr geehrte Damen und Herren,<br>${type==='AN'&&v.angebotText?esc(v.angebotText).replace(/\n/g,'<br>'):intro}</p>
     ${body}
     ${type==='AN'?`<p style="margin-top:18px">Objekt: ${esc(v.objekt)}. Untergrund: ${esc(v.untergrund)}.</p><ul style="margin:6px 0 0;padding-left:18px">${bausteine().map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-    ${type==='RE'?`<p style="margin-top:18px">Zahlbar ohne Abzug bis ${dfmt(v.dat.faellig)}. Bitte geben Sie die Rechnungsnummer an.${k.typ==='Firma'?' Diese Rechnung wurde zusätzlich als elektronische Rechnung ('+esc(S.settings.format)+') übermittelt.':''}</p>`:''}
+    ${type==='RE'&&v._st?`<p style="margin-top:18px">Die Rechnung ${esc(v._st.zuRE)} ist damit aufgehoben. Bereits gezahlte Beträge verrechnen oder erstatten wir.</p>`:''}
+    ${type==='RE'&&!v._st?`<p style="margin-top:18px">Zahlbar ohne Abzug bis ${dfmt(v.dat.faellig)}. Bitte geben Sie die Rechnungsnummer an.${k.typ==='Firma'?' Die elektronische Rechnung ('+esc(S.settings.format)+') ist beigefügt und das maßgebliche Original; dieses Dokument ist eine Ansicht.':''}</p>`:''}
+    ${steuerHinweise(v,type).filter(h=>!v._st||/13b/.test(h)).map(h=>`<p class="legal">${esc(h)}</p>`).join('')}
+    ${widerrufBlocks(v,type).map(([h,ps])=>`<section class="wbel"><h5>${esc(h)}</h5>${ps.map(p=>/^(Widerrufsrecht|Folgen des Widerrufs)$/.test(p)?`<p><b>${esc(p)}</b></p>`:`<p>${esc(p)}</p>`).join('')}</section>`).join('')}
     ${type==='LS'||type==='BS'?`<div class="sig"><div>Datum, Unterschrift ${esc(FIRMA.name)}</div><div>${type==='BS'?'Bestätigt durch den Auftraggeber':v.typ==='Baustelle'?'Leistung abgenommen: Auftraggeber':'Ware vollständig erhalten: Kunde'}</div></div>`:''}
     <div class="foot"><div>${esc(FIRMA.name)}<br>${esc(FIRMA.hrb)}${FIRMA.komp?'<br>'+esc(FIRMA.komp):''}<br>Geschäftsführung: ${esc(FIRMA.gf)}</div><div>USt-IdNr. ${esc(FIRMA.ustid)}<br>Tel. ${esc(FIRMA.tel)}${FIRMA.fax?'<br>Fax '+esc(FIRMA.fax):''}<br>${esc(FIRMA.mail)}</div><div>${esc(FIRMA.bank)}<br>IBAN ${esc(FIRMA.iban)}<br>BIC ${esc(FIRMA.bic)}</div></div>
   </article></div>`;
 }
+/* E-Rechnung nach EN 16931 (UN/CEFACT CII D16B), Profil XRechnung 3.0 bzw. ZUGFeRD/Factur-X EN 16931.
+   Pflicht für Rechnungen an Unternehmen ab 1.1.2025 (Empfang), Ausstellung ab 1.1.2027 bei Vorjahresumsatz > 800.000 € (§ 27 Abs. 38 UStG). */
+function splitOrt(o){const m=String(o||'').trim().match(/^(\d{4,5})\s+(.*)$/);return m?{plz:m[1],ort:m[2]}:{plz:'',ort:String(o||'').trim()}}
+function xmlProblems(v){const k=v.kunde,P=[],fo=splitOrt(FIRMA.ort);
+  if(!/^DE\d{9}$/.test(String(FIRMA.ustid||'').replace(/\s/g,'')))P.push('Eigene USt-IdNr. fehlt oder ist ungültig (Einstellungen).');
+  if(!fo.plz)P.push('Eigene Postleitzahl fehlt.');
+  if(!/^DE\d{2}[0-9]{18}$/.test(String(FIRMA.iban||'').replace(/\s/g,''))||/^DE11 ?1111/.test(FIRMA.iban))P.push('Eigene IBAN fehlt oder ist ein Platzhalter.');
+  if(!k.plz||!k.ort)P.push('Postleitzahl und Ort des Kunden fehlen.');
+  if(!isMail(k.mail))P.push('E-Mail-Adresse des Kunden fehlt (elektronische Adresse BT-49).');
+  if(taxMode(v)==='13b'&&!k.ustid)P.push('Bei § 13b ist die USt-IdNr. des Kunden Pflicht.');
+  if(!v.pos.length)P.push('Keine Positionen.');
+  return P}
 function buildXml(v){
-  const s=sums(v),k=v.kunde,x=esc,d=(v.dat.RE||today()).replace(/-/g,''),due=(v.dat.faellig||today()).replace(/-/g,'');
-  const unit={Stk:'H87',pauschal:'LS','m²':'MTK',Std:'HUR',kg:'KGM',Tag:'DAY'};
+  const s=sums(v),k=v.kunde,x=esc,ymd=t=>String(t||today()).replace(/-/g,'');
+  const rc=taxMode(v)==='13b',cat=rc?'AE':'S',rate=taxRate(v),fo=splitOrt(FIRMA.ort);
+  const unit={Stk:'H87',pauschal:'LS','m²':'MTK',Std:'HUR',kg:'KGM',Tag:'DAY',m:'MTR','m³':'MTQ',t:'TNE',km:'KMT'};
   const guide=S.settings.format==='XRechnung'?'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0':'urn:cen.eu:en16931:2017';
+  const a=v.ausf||{},von=a.von||v.dat.LS||v.dat.RE,bis=a.bis||a.von||v.dat.LS||v.dat.RE;
   const lines=v.pos.map((p,i)=>`    <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument><ram:LineID>${i+1}</ram:LineID></ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct><ram:Name>${x(p.text)}</ram:Name></ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${f2(p.preis)}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
-      <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${unit[p.einheit]||'H87'}">${p.menge}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${unit[p.einheit]||'H87'}">${+p.menge||0}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
       <ram:SpecifiedLineTradeSettlement>
-        <ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>${S.settings.mwst}</ram:RateApplicablePercent></ram:ApplicableTradeTax>
-        <ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${f2(p.menge*p.preis)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>
+        <ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>${cat}</ram:CategoryCode><ram:RateApplicablePercent>${rate}</ram:RateApplicablePercent></ram:ApplicableTradeTax>
+        <ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${f2(line2(p))}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>
       </ram:SpecifiedLineTradeSettlement>
     </ram:IncludedSupplyChainTradeLineItem>`).join('\n');
+  const notes=(v._st?['Stornorechnung zur Rechnung '+v._st.zuRE+' vom '+dfmt(v._st.zuDat)+'. Grund: '+v._st.grund+'.']:[]).concat([FIRMA.name+', '+FIRMA.strasse+', '+FIRMA.ort+'. '+FIRMA.hrb+(FIRMA.komp?'. '+FIRMA.komp:'')+'. Geschäftsführung: '+FIRMA.gf+'.'].concat(steuerHinweise(v,'RE').filter(h=>!v._st||/13b/.test(h))));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
   xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
-  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"
+  xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100">
   <rsm:ExchangedDocumentContext>
+    <ram:BusinessProcessSpecifiedDocumentContextParameter><ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID></ram:BusinessProcessSpecifiedDocumentContextParameter>
     <ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>${guide}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
     <ram:ID>${x(v.nr.RE)}</ram:ID>
-    <ram:TypeCode>380</ram:TypeCode>
-    <ram:IssueDateTime><udt:DateTimeString format="102">${d}</udt:DateTimeString></ram:IssueDateTime>
+    <ram:TypeCode>${v._st?'384':'380'}</ram:TypeCode>
+    <ram:IssueDateTime><udt:DateTimeString format="102">${ymd(v.dat.RE)}</udt:DateTimeString></ram:IssueDateTime>
+${notes.map(n=>`    <ram:IncludedNote><ram:Content>${x(n)}</ram:Content></ram:IncludedNote>`).join('\n')}
   </rsm:ExchangedDocument>
   <rsm:SupplyChainTradeTransaction>
 ${lines}
     <ram:ApplicableHeaderTradeAgreement>
-      <ram:BuyerReference>${x(v.id)}</ram:BuyerReference>
+      <ram:BuyerReference>${x(k.leitweg||v.nr.AU||v.id)}</ram:BuyerReference>
       <ram:SellerTradeParty>
         <ram:Name>${x(FIRMA.name)}</ram:Name>
-        <ram:PostalTradeAddress><ram:LineOne>${x(FIRMA.strasse)}</ram:LineOne><ram:CityName>${x(FIRMA.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>
-        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(FIRMA.ustid)}</ram:ID></ram:SpecifiedTaxRegistration>
+        <ram:DefinedTradeContact>
+          <ram:PersonName>${x(FIRMA.gf||FIRMA.name)}</ram:PersonName>
+          <ram:TelephoneUniversalCommunication><ram:CompleteNumber>${x(FIRMA.tel)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>
+          <ram:EmailURIUniversalCommunication><ram:URIID>${x(FIRMA.mail)}</ram:URIID></ram:EmailURIUniversalCommunication>
+        </ram:DefinedTradeContact>
+        <ram:PostalTradeAddress><ram:PostcodeCode>${x(fo.plz)}</ram:PostcodeCode><ram:LineOne>${x(FIRMA.strasse)}</ram:LineOne><ram:CityName>${x(fo.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>
+        <ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(FIRMA.mail)}</ram:URIID></ram:URIUniversalCommunication>
+        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(String(FIRMA.ustid).replace(/\s/g,''))}</ram:ID></ram:SpecifiedTaxRegistration>
       </ram:SellerTradeParty>
       <ram:BuyerTradeParty>
         <ram:Name>${x(kName(k))}</ram:Name>
-        <ram:PostalTradeAddress><ram:PostcodeCode>${x(k.plz)}</ram:PostcodeCode><ram:LineOne>${x(k.strasse)}</ram:LineOne><ram:CityName>${x(k.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>${k.ustid?`
-        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(k.ustid)}</ram:ID></ram:SpecifiedTaxRegistration>`:''}
+        <ram:PostalTradeAddress><ram:PostcodeCode>${x(k.plz)}</ram:PostcodeCode><ram:LineOne>${x(k.strasse)}</ram:LineOne><ram:CityName>${x(k.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>
+        <ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(k.mail)}</ram:URIID></ram:URIUniversalCommunication>${k.ustid?`
+        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(String(k.ustid).replace(/\s/g,''))}</ram:ID></ram:SpecifiedTaxRegistration>`:''}
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
     <ram:ApplicableHeaderTradeDelivery>
-      <ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">${(v.dat.LS||today()).replace(/-/g,'')}</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>
+      <ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">${ymd(bis)}</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>
     </ram:ApplicableHeaderTradeDelivery>
     <ram:ApplicableHeaderTradeSettlement>
+      <ram:PaymentReference>${x(v.nr.RE)}</ram:PaymentReference>
       <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
       <ram:SpecifiedTradeSettlementPaymentMeans>
         <ram:TypeCode>58</ram:TypeCode>
-        <ram:PayeePartyCreditorFinancialAccount><ram:IBANID>${x(FIRMA.iban.replace(/\s/g,''))}</ram:IBANID></ram:PayeePartyCreditorFinancialAccount>
+        <ram:PayeePartyCreditorFinancialAccount><ram:IBANID>${x(String(FIRMA.iban).replace(/\s/g,''))}</ram:IBANID></ram:PayeePartyCreditorFinancialAccount>
       </ram:SpecifiedTradeSettlementPaymentMeans>
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>${f2(s.mwst)}</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount>${f2(s.netto)}</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>${S.settings.mwst}</ram:RateApplicablePercent>
+        <ram:CalculatedAmount>${f2(s.mwst)}</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode>${rc?`
+        <ram:ExemptionReason>Steuerschuldnerschaft des Leistungsempfängers</ram:ExemptionReason>`:''}
+        <ram:BasisAmount>${f2(s.netto)}</ram:BasisAmount><ram:CategoryCode>${cat}</ram:CategoryCode>${rc?`
+        <ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode>`:''}
+        <ram:RateApplicablePercent>${rate}</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
-      <ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime><udt:DateTimeString format="102">${due}</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>
+      <ram:BillingSpecifiedPeriod><ram:StartDateTime><udt:DateTimeString format="102">${ymd(von)}</udt:DateTimeString></ram:StartDateTime><ram:EndDateTime><udt:DateTimeString format="102">${ymd(bis)}</udt:DateTimeString></ram:EndDateTime></ram:BillingSpecifiedPeriod>
+      <ram:SpecifiedTradePaymentTerms><ram:Description>Zahlbar ohne Abzug bis ${dfmt(v.dat.faellig)}.</ram:Description><ram:DueDateDateTime><udt:DateTimeString format="102">${ymd(v.dat.faellig)}</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${f2(s.netto)}</ram:LineTotalAmount>
         <ram:TaxBasisTotalAmount>${f2(s.netto)}</ram:TaxBasisTotalAmount>
         <ram:TaxTotalAmount currencyID="EUR">${f2(s.mwst)}</ram:TaxTotalAmount>
         <ram:GrandTotalAmount>${f2(s.brutto)}</ram:GrandTotalAmount>
         <ram:DuePayableAmount>${f2(s.brutto)}</ram:DuePayableAmount>
-      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>${v._st?`
+      <ram:InvoiceReferencedDocument><ram:IssuerAssignedID>${x(v._st.zuRE)}</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString format="102">${ymd(v._st.zuDat)}</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>`:''}
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>`;
@@ -2129,11 +2271,77 @@ function viewKundenAlt(){
     <tbody>${[...m.values()].map(e=>`<tr><td><b>${esc(kName(e.k))}</b>${e.k.typ==='Firma'?`<br><span class="muted">${esc(e.k.name)}</span>`:''}</td><td><span class="chip">${e.k.typ}</span></td><td>${esc(e.k.mail)}<br><span class="muted">${esc(e.k.tel)}</span></td><td>${esc((e.k.plz+' '+e.k.ort).trim())}</td><td class="num">${e.n}</td><td class="num">${eur(e.u)}</td></tr>`).join('')}</tbody>
   </table></div></section>`;
 }
+/* ---------- Zugänge (nur Geschäftsführung, nur im Server-Betrieb) ---------- */
+const ZUG={list:null,busy:false,msg:'',pass:null};
+async function zugApi(url,body){const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)}:{credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j}
+async function zugLoad(){ZUG.busy=true;try{ZUG.list=await zugApi('api/users')}catch(e){ZUG.list=[];ZUG.msg=e.message}ZUG.busy=false;if(ui.mode==='buero'&&ui.view==='einstellungen')render()}
+async function zugSave(body){ZUG.msg='';try{const j=await zugApi('api/users',body);ZUG.pass={name:j.name,pass:j.pass,neu:j.neu};ui.f_zug=false;await zugLoad()}catch(e){ZUG.msg=e.message;render()}}
+function zugPanel(){
+  if(!(SRV.on&&SRV.user&&SRV.rolle==='Geschäftsführung'))return '';
+  if(ZUG.list===null&&!ZUG.busy)setTimeout(zugLoad,0);
+  const L=ZUG.list||[],maName=id=>(S.mitarbeiter.find(m=>m.id===id)||{}).name||'',rollen=Object.keys(ROLES);
+  const rows=L.map(u=>`<tr${u.aktiv?'':' class="muted"'}><td><b>${esc(u.name)}</b></td><td>${esc(u.rolle)}</td><td>${u.mid?esc(maName(u.mid)||u.mid):'–'}</td><td>${u.aktiv?'<span class="pill s-ok">aktiv</span>':'<span class="chip">gesperrt</span>'}</td>
+    <td><div class="inrow"><button class="btn small" data-act="zugPw" data-id="${esc(u.name)}" data-r="${esc(u.rolle)}" data-m="${esc(u.mid)}">Neues Passwort</button>${u.name.toLowerCase()===SRV.user.toLowerCase()?'':`<button class="btn small ghost" data-act="zugAkt" data-id="${esc(u.name)}" data-v="${u.aktiv?'0':'1'}">${u.aktiv?'Sperren':'Entsperren'}</button>`}</div></td></tr>`).join('');
+  const frei=S.mitarbeiter.filter(m=>!L.some(u=>u.mid===m.id&&u.aktiv));
+  return `<section class="panel" id="zugaenge"><div class="panelhead"><h3>Zugänge</h3><button class="btn small" data-act="tog" data-v="f_zug">${ui.f_zug?'Abbrechen':'Ohne Einladung anlegen'}</button></div>
+    <p class="muted" style="margin-top:0">Jeder bekommt ein eigenes Konto. Mit der Rolle <b>Mitarbeiter</b> sieht man nur die eigene Mitarbeiter-App: Einsätze, Checklisten, Rapporte und Belege, aber keine Kunden, Preise oder Buchhaltung.</p>
+    ${ZUG.pass?`<div class="notice"><b>${ZUG.pass.neu?'Zugang angelegt':'Neues Passwort'}: ${esc(ZUG.pass.name)}</b><p style="margin:6px 0">Passwort: <code class="mono" style="font-size:1.05rem;user-select:all">${esc(ZUG.pass.pass)}</code></p><p class="muted" style="margin:0 0 8px">Wird nur jetzt angezeigt. Persönlich weitergeben, nicht per E-Mail. Anmeldung unter ${esc(location.origin)}</p><button class="btn small" data-act="zugClose">Ist weitergegeben, ausblenden</button></div>`:''}
+    ${ui.f_zug?`<div class="notice warn full"><b>Ohne Einladung fehlt der Nachweis</b>Datenschutzhinweise, Vertraulichkeit und Unterweisung sind dann nicht bestätigt. Besser oben „Mitarbeiter einladen“ benutzen.</div><form id="zugform" novalidate class="fgrid" style="margin-bottom:12px"><div class="field"><label for="zg-r">Rolle</label><select id="zg-r">${rollen.map(r=>`<option ${r===(ui.zgRolle||'Mitarbeiter')?'selected':''}>${esc(r)}</option>`).join('')}</select></div>
+      <div class="field"><label for="zg-m">Mitarbeiter${(ui.zgRolle||'Mitarbeiter')==='Mitarbeiter'?' *':' (optional)'}</label><select id="zg-m"><option value="">–</option>${S.mitarbeiter.map(m=>`<option value="${m.id}">${esc(m.name)}${frei.includes(m)?'':' (hat schon einen Zugang)'}</option>`).join('')}</select></div>
+      <div class="field"><label for="zg-n">Anmeldename *</label><input id="zg-n" autocomplete="off" placeholder="z. B. Andrej K."></div>
+      <div class="formfoot full"><button class="btn primary" type="submit">Zugang anlegen</button><span class="err" role="alert">${esc(ZUG.msg)}</span></div></form>`:ZUG.msg?`<p class="err" role="alert">${esc(ZUG.msg)}</p>`:''}
+    <div class="tablebox"><table><thead><tr><th>Name</th><th>Rolle</th><th>Mitarbeiter</th><th>Status</th><th></th></tr></thead><tbody>${ZUG.list===null?'<tr><td colspan="5" class="muted">lädt …</td></tr>':rows||'<tr><td colspan="5" class="muted">Noch keine Zugänge.</td></tr>'}</tbody></table></div></section>`}
+/* Mitarbeiter einladen: Zugang entsteht erst nach Bestätigung von Datenschutz, Vertraulichkeit, App-Regeln und Arbeitsschutz mit Unterschrift */
+const EIN={list:null,busy:false,msg:'',last:null};
+async function einLoad(){EIN.busy=true;try{EIN.list=await zugApi('api/einladungen')}catch(e){EIN.list=[];EIN.msg=e.message}EIN.busy=false;if(ui.mode==='buero'&&(ui.view==='einstellungen'||ui.view==='mitarbeiter'))render()}
+const dtf=d=>d?new Date(d).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+function einPanel(){
+  if(!(SRV.on&&SRV.user&&SRV.rolle==='Geschäftsführung'))return '';
+  if(EIN.list===null&&!EIN.busy)setTimeout(einLoad,0);
+  const L=EIN.list||[],rollen=Object.keys(ROLES),ohne=S.mitarbeiter.filter(m=>!m.datenschutz);
+  const st=x=>x.status==='bestaetigt'?`<span class="pill s-ok">bestätigt ${esc(dtf(x.bestaetigt_am))}</span>`:x.status==='offen'&&!x.abgelaufen?`<span class="pill s-warn">offen bis ${esc(dtf(x.gueltig_bis).slice(0,10))}</span>`:`<span class="chip">${x.abgelaufen?'abgelaufen':'zurückgezogen'}</span>`;
+  const fr=x=>x.status==='bestaetigt'?[x.bestaetigungen&&x.bestaetigungen.whatsapp?'WhatsApp ✓':'WhatsApp ✗',x.bestaetigungen&&x.bestaetigungen.fotos?'Fotos ✓':'Fotos ✗'].join(' · '):'';
+  const last=EIN.last,txt=last?last.text:'';
+  return `<section class="panel" id="einladen"><div class="panelhead"><h3>Mitarbeiter einladen</h3><button class="btn small ${ui.f_ein?'':'primary'}" data-act="tog" data-v="f_ein">${ui.f_ein?'Abbrechen':'+ Einladen'}</button></div>
+    <p class="muted" style="margin-top:0">Du gibst Name und Handynummer oder E-Mail ein, der Mitarbeiter bekommt einen persönlichen Link. Dort liest er Datenschutzhinweise, Vertraulichkeit, App-Regeln und die Arbeitsschutz-Grundunterweisung, bestätigt sie, unterschreibt mit dem Finger und wählt sein Passwort. <b>Erst dann</b> wird sein Zugang angelegt und er erscheint unter Mitarbeiter. Der Nachweis liegt hier zum Ausdrucken bereit.</p>
+    ${ohne.length?`<div class="notice warn"><b>${ohne.length} Mitarbeiter ohne Bestätigung</b>${esc(ohne.slice(0,6).map(m=>m.name).join(', '))}${ohne.length>6?' …':''}: bitte einladen, damit Datenschutz und Unterweisung nachgewiesen sind.</div>`:''}
+    ${last?`<div class="notice"><b>Einladung für ${esc(last.name)} erstellt</b>${last.gemailt?'<p style="margin:6px 0">Per E-Mail verschickt.</p>':last.mailFehler?`<p class="err" style="margin:6px 0">E-Mail ging nicht raus: ${esc(last.mailFehler)}</p>`:''}
+      <p style="margin:6px 0">Jetzt noch per WhatsApp oder SMS schicken. Du drückst dort selbst auf Senden.</p>
+      <div class="inrow" style="flex-wrap:wrap">${last.tel?`<button class="btn small primary" data-act="einWa">WhatsApp öffnen</button><button class="btn small" data-act="einSms">SMS öffnen</button>`:''}${last.mail&&!last.gemailt?`<button class="btn small" data-act="einMail">E-Mail-Programm öffnen</button>`:''}<button class="btn small" data-act="einCopy">Link kopieren</button><button class="btn small ghost" data-act="einClose">Fertig</button></div>
+      <textarea readonly aria-label="Einladungstext" style="width:100%;min-height:110px;margin-top:8px;font:inherit;font-size:.85rem">${esc(txt)}</textarea></div>`:''}
+    ${ui.f_ein?`<form id="einform" novalidate class="fgrid" style="margin-bottom:12px">
+      <div class="field"><label for="ei-n">Vor- und Nachname *</label><input id="ei-n" autocomplete="off" placeholder="z. B. Max Mustermann"></div>
+      <div class="field"><label for="ei-f">Tätigkeit</label><input id="ei-f" placeholder="z. B. Maschinenführer Fräse"></div>
+      <div class="field"><label for="ei-t">Handynummer</label><input id="ei-t" type="tel" inputmode="tel" placeholder="0170 …"></div>
+      <div class="field"><label for="ei-m">E-Mail</label><input id="ei-m" type="email" placeholder="name@…"></div>
+      <div class="field"><label for="ei-r">Rolle in der App</label><select id="ei-r">${rollen.map(r=>`<option ${r==='Mitarbeiter'?'selected':''}>${esc(r)}</option>`).join('')}</select></div>
+      <div class="field"><label for="ei-x">Schon als Mitarbeiter eingetragen?</label><select id="ei-x"><option value="">Nein, neu anlegen</option>${ohne.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></div>
+      <p class="muted full" style="font-size:.85rem;margin:0">Telefonnummer und E-Mail werden nur für die Einladung und die Einsatzplanung genutzt. ${SRV.smtp?'Mit E-Mail geht die Einladung sofort raus.':'Der E-Mail-Versand ist noch nicht eingerichtet (SMTP), du schickst den Link selbst.'}</p>
+      <div class="formfoot full"><button class="btn primary" type="submit">Einladung erstellen</button><span class="err" role="alert">${esc(EIN.msg)}</span></div></form>`:EIN.msg?`<p class="err" role="alert">${esc(EIN.msg)}</p>`:''}
+    <div class="tablebox"><table><thead><tr><th>Name</th><th>Rolle</th><th>Status</th><th>Freiwillig</th><th></th></tr></thead><tbody>${EIN.list===null?'<tr><td colspan="5" class="muted">lädt …</td></tr>':L.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.funktion?'<br><span class="muted" style="font-size:.85rem">'+esc(x.funktion)+'</span>':''}</td><td>${esc(x.rolle)}</td><td>${st(x)}</td><td style="font-size:.85rem">${fr(x)}</td>
+      <td><div class="inrow">${x.status==='bestaetigt'?`<a class="btn small" href="api/einladungen/${x.id}/nachweis" target="_blank" rel="noopener">Nachweis</a>`:''}${x.status==='offen'&&!x.abgelaufen?`<button class="btn small ghost" data-act="einZur" data-id="${x.id}">Zurückziehen</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Noch keine Einladungen.</td></tr>'}</tbody></table></div></section>`}
 function viewSettings(){
   const s=S.settings;
   const num=(key,label,step)=>`<div class="field"><label for="set-${key}">${label}</label><input id="set-${key}" type="number" min="0" step="${step||'0.01'}" data-set="${key}" value="${s[key]}"></div>`;
   return `<div class="pagehead"><h2>Einstellungen</h2></div>
+  ${einPanel()}
+  ${zugPanel()}
   <div class="setgrid">
+    <section class="panel"><h3>Firmendaten</h3>
+      <p class="muted" style="font-size:.88rem;margin-top:0">Stehen auf jeder Rechnung, im Impressum und in der Datenschutzerklärung. Pflicht nach § 14 UStG, § 35a GmbHG und § 5 DDG.</p>
+      ${firmaLuecken().length?`<div class="notice warn"><b>Noch Platzhalter</b>${esc(firmaLuecken().join(', '))}: vor der ersten echten Rechnung eintragen.</div>`:''}
+      <div class="fgrid">${FIRMA_FELDER.map(([k,l])=>`<div class="field${k==='komp'||k==='name'?' full':''}"><label for="fi-${k}">${l}</label><input id="fi-${k}" data-firma="${k}" value="${esc(FIRMA[k]||'')}"${GF()?'':' disabled'}></div>`).join('')}</div>
+    </section>
+    <section class="panel"><h3>Steuer und Recht</h3>
+      <div class="fgrid">
+        <div class="field"><label for="st-fbnr">Freistellungsbescheinigung § 48b EStG: Nummer</label><input id="st-fbnr" data-stxt="fbNr" value="${esc(s.fbNr||'')}"></div>
+        <div class="field"><label for="st-fbg">gültig bis</label><input id="st-fbg" type="date" data-stxt="fbGueltig" value="${esc(s.fbGueltig||'')}"></div>
+        <div class="field"><label for="st-dsb">Datenschutzbeauftragte/r (falls bestellt)</label><input id="st-dsb" data-stxt="dsbName" value="${esc(s.dsbName||'')}" placeholder="Name oder Firma"></div>
+        <div class="field"><label for="st-dsbk">Kontakt Datenschutz</label><input id="st-dsbk" data-stxt="dsbKontakt" value="${esc(s.dsbKontakt||'')}" placeholder="z. B. datenschutz@…"></div>
+        <div class="field full"><label for="st-auf">Zuständige Datenschutz-Aufsichtsbehörde</label><input id="st-auf" data-stxt="aufsicht" value="${esc(s.aufsicht||'')}"></div>
+      </div>
+      ${!s.fbGueltig||s.fbGueltig<today()?'<p class="notice warn" style="margin:10px 0 0"><b>Freistellungsbescheinigung fehlt oder ist abgelaufen.</b> Ohne gültige Bescheinigung müssen Firmenkunden bei Bauleistungen 15 % Bauabzugsteuer einbehalten (§ 48 EStG). Beim Finanzamt beantragen und hier eintragen.</p>':''}
+      <p class="muted" style="font-size:.85rem;margin:10px 0 0">Rechnungen an Bauunternehmen werden nach § 13b UStG ohne Umsatzsteuer gestellt, wenn beim Kunden „Kunde erbringt selbst Bauleistungen“ gesetzt ist. Im Zweifel mit dem Steuerberater klären.</p></section>
     <section class="panel"><h3>Firma (Mandant)</h3><dl class="facts">
       <dt>Firma</dt><dd>${esc(FIRMA.name)}</dd><dt>Anschrift</dt><dd>${esc(FIRMA.strasse)}, ${esc(FIRMA.ort)}</dd><dt>USt-IdNr.</dt><dd class="mono">${esc(FIRMA.ustid)}</dd><dt>Bank</dt><dd class="mono">${esc(FIRMA.iban)}</dd></dl>
       <p class="muted" style="font-size:.85rem;margin:12px 0 0">Jede Firma hat eigene Daten, Nummernkreise und Benutzer. Oben rechts wechselst du die Firma.</p></section>
@@ -2154,6 +2362,10 @@ function viewSettings(){
       <p class="muted" style="font-size:.88rem;margin:12px 0 0"><b>Nur mit deiner Freigabe:</b> alles, was an Kunden oder Lieferanten geht. Zahlungen bucht immer ein Mensch.</p></section>
     ${anbindungenPanel()}
     ${alarmSettings()}
+    <section class="panel"><h3>Datenschutz und Aufbewahrung</h3>
+      <p class="muted" style="font-size:.88rem;margin-top:0">Öffentliche Pflichtseiten (aus den Firmendaten): <a href="impressum" target="_blank" rel="noopener">Impressum</a> · <a href="datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a>. Mitarbeiter bestätigen ihre Datenschutzhinweise über die Einladung.</p>
+      ${(()=>{const L=altAnfragen();return L.length?`<div class="notice warn"><b>${L.length} alte Anfrage${L.length>1?'n':''} ohne Auftrag</b>Seit über 12 Monaten keine Bewegung. Laut Datenschutzerklärung werden sie gelöscht.<div class="inrow" style="margin-top:8px"><button class="btn small ${ui.altArm?'danger':''}" data-act="altDel">${ui.altArm?'Ja, '+L.length+' endgültig löschen':'Jetzt löschen'}</button></div></div>`:'<p style="margin:0">Keine Anfragen älter als 12 Monate ohne Auftrag.</p>'})()}
+      <p class="muted" style="font-size:.82rem;margin:8px 0 0">Aufträge mit Rechnung bleiben 8 Jahre (Buchungsbelege, § 147 AO), Angebote und Schriftverkehr 6 Jahre. Das Zugriffsprotokoll löscht der Server nach 12 Monaten selbst.</p></section>
     <section class="panel action"><h3 style="margin:0">Daten</h3><p>Leer starten oder zum Ausprobieren die Beispieldaten laden. Beides ersetzt alle Daten dieser Firma in diesem Browser.</p>
       <div class="inrow"><button class="btn" data-act="reset">${ui.resetArmed?'Wirklich alles löschen? Klick bestätigt':'Alles leeren'}</button><button class="btn" data-act="sampleLoad">${ui.sampleArmed?'Beispieldaten laden? Klick bestätigt':'Beispieldaten laden'}</button></div></section>
   </div>`;
@@ -2318,7 +2530,7 @@ function receiptImg(bl){
 }
 function katSum(list){const g={};list.forEach(x=>{g[x.kat]=(g[x.kat]||0)+x.betrag});return `<div class="kats">${Object.entries(g).map(([k,v])=>`<span><span class="muted">${esc(k)}</span> ${eur(v)}</span>`).join('')}<span><b>Summe ${eur(list.reduce((a,x)=>a+x.betrag,0))}</b></span></div>`}
 function belegFormFields(pre){
-  return `<div class="field"><label for="${pre}-ma">Mitarbeiter</label><select id="${pre}-ma">${S.mitarbeiter.map(m=>`<option value="${m.id}" ${m.id===ui.appMid&&pre==='ab'?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
+  return `<div class="field"><label for="${pre}-ma">Mitarbeiter</label><select id="${pre}-ma">${S.mitarbeiter.filter(m=>!isWorker()||m.id===SRV.mid).map(m=>`<option value="${m.id}" ${m.id===ui.appMid&&pre==='ab'?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
     <div class="field"><label for="${pre}-datum">Datum</label><input id="${pre}-datum" type="date" value="${today()}"></div>
     <div class="field"><label for="${pre}-kat">Kategorie</label><select id="${pre}-kat">${KAT.map(k=>`<option>${k}</option>`).join('')}</select></div>
     <div class="field"><label for="${pre}-haendler">Händler *</label><input id="${pre}-haendler" placeholder="z. B. Tankstelle, Hotel, Baumarkt"></div>
@@ -2538,7 +2750,9 @@ function viewBuchhaltung(){
 }
 
 /* ---------------- Mitarbeiter-App ---------------- */
+function appTabs(tab,n1,myBes){return `<nav class="apptabs" role="tablist"><button role="tab" data-act="appTab" data-v="einsaetze" aria-selected="${tab==='einsaetze'}">Einsätze${n1?' ('+n1+')':''}</button><button role="tab" data-act="appTab" data-v="besichtigung" aria-selected="${tab==='besichtigung'}">Besichtigung${myBes.length?' ('+myBes.length+')':''}</button><button role="tab" data-act="appTab" data-v="beleg" aria-selected="${tab==='beleg'}">Beleg</button><button role="tab" data-act="appTab" data-v="chat" aria-selected="${tab==='chat'}">WhatsApp</button><button role="tab" data-act="appTab" data-v="melden" aria-selected="${tab==='melden'}">Mangel</button></nav>`}
 function renderApp(){
+  if(isWorker()&&!S.mitarbeiter.some(x=>x.id===SRV.mid))return `<div class="wrap" style="padding-block:40px"><div class="panel action"><h2>Kein Mitarbeiter zugeordnet</h2><p>Dein Zugang „${esc(SRV.user)}“ ist noch mit keinem Mitarbeiter verknüpft. Bitte im Büro melden: Einstellungen → Zugänge.</p></div></div>`;
   if(!S.mitarbeiter.length)return `<div class="wrap" style="padding-block:40px"><div class="panel action"><h2>Mitarbeiter-App</h2><p>Lege zuerst im Büro unter „Mitarbeiter“ dein Team an. Dann siehst du hier, was jeder Mitarbeiter auf dem Handy sieht.</p><div><button class="btn primary" data-act="goForm" data-v="mitarbeiter" data-id="f_ma">Mitarbeiter anlegen</button></div></div></div>`;
   if(!S.mitarbeiter.some(x=>x.id===ui.appMid))ui.appMid=S.mitarbeiter[0].id;
   const m=MA(ui.appMid),tab=ui.appTab;
@@ -2550,25 +2764,27 @@ function renderApp(){
       return `<article class="acard"><div class="rcl"><b>${esc(b.name)}</b>${teamPill(x.status)}</div>
       <dl class="kv"><dt>Wann</dt><dd>${dfmt(b.von)} – ${dfmt(b.bis)}, ${esc(b.beginn)} Uhr</dd>${b.abfahrt?`<dt>Abfahrt</dt><dd>${dfmt(b.von)}, ${esc(b.abfahrt)} Uhr, ${esc(b.abfahrtOrt||'Firmenhof')}</dd>`:''}${b.maschine?`<dt>Maschine</dt><dd>${esc(b.maschine)}</dd>`:''}<dt>Wo</dt><dd>${esc(b.adresse)}</dd><dt>Treffpunkt</dt><dd>${esc(b.treffpunkt)||'–'}</dd>${b.hotel?`<dt>Hotel</dt><dd>${esc(b.hotel)}</dd>`:''}<dt>Fahrzeug</dt><dd>${esc(b.fahrzeug)||'–'}</dd><dt>Vor Ort</dt><dd>${esc(b.kontakt)||'–'}</dd>${b.hinweise?`<dt>Hinweis</dt><dd>${esc(b.hinweise)}</dd>`:''}</dl>
       ${conv.length?`<div class="thread">${conv.map(g=>`<div class="bub ${g.von==='ma'?'buero':'ma'}">${esc(g.text)}<time>${g.von==='ma'?'Du':'Büro'} · ${dfmt(g.t.slice(0,10))}</time></div>`).join('')}</div>`:''}
-      ${appCheck(b)}${appExtra(b,m)}
-      ${x.status==='gesendet'||x.status==='frage'?`<div class="inrow"><button class="btn small primary" data-act="appOk" data-id="${b.id}">OK, passt</button></div><div class="inrow"><input id="app-q-${b.id}" placeholder="Frage ans Büro …" aria-label="Frage ans Büro"><button class="btn small" data-act="appAsk" data-id="${b.id}">Senden</button></div>`:''}</article>`}).join(''):'<p class="muted">Keine Einsätze.</p>';body+=appAufgaben(m);body=appTacho(m)+body;
+      ${appSafety(b,m)}${appCheck(b)}${appExtra(b,m)}
+      ${x.status==='gesendet'||x.status==='frage'?`<div class="inrow"><button class="btn small primary" data-act="appOk" data-id="${b.id}">OK, passt</button></div><div class="inrow"><input id="app-q-${b.id}" placeholder="Frage ans Büro …" aria-label="Frage ans Büro"><button class="btn small" data-act="appAsk" data-id="${b.id}">Senden</button></div>`:''}</article>`}).join(''):'<p class="muted">Keine Einsätze.</p>';body+=appAufgaben(m);body=appUnterweisung(m)+appTacho(m)+body;
   }else if(tab==='besichtigung'){
     body=myBes.length?myBes.map(v=>`<article class="acard"><b>${esc(kName(v.kunde))}: ${esc(v.objekt)}</b><dl class="kv"><dt>Termin</dt><dd>${dfmt(v.bes.datum)}, ${esc(v.bes.zeit)} Uhr</dd><dt>Adresse</dt><dd>${esc(v.kunde.strasse)}, ${esc(v.kunde.plz)} ${esc(v.kunde.ort)}</dd><dt>Kontakt</dt><dd>${esc(v.kunde.name)} · ${esc(v.kunde.tel)}</dd></dl>
       ${v.ki&&v.ki.fehlend.length?`<div class="notice warn"><b>Bitte vor Ort klären</b>${esc(v.ki.fehlend.join(', '))}</div>`:''}
+      <p class="hint" style="margin:0">Kundendaten nur für diesen Termin nutzen und nicht weitergeben. ${esc(FOTO_HINWEIS)}</p>
       ${protForm(v,'ap')}<div><button class="btn primary" data-act="protSave" data-id="${v.id}" data-pre="ap">Protokoll senden</button></div></article>`).join(''):'<p class="muted">Keine Besichtigung geplant.</p>';
   }else if(tab==='melden'){
     body=`<form class="acard" id="mgaform" novalidate><b>Mangel melden</b><span class="hint">Fahrzeug oder Maschine kaputt? Kurz antippen, Foto dazu, fertig. Bei „steht still“ klingelt sofort der Alarm im Büro und in der Werkstatt.</span><div class="fgrid">${mgFields('mga')}</div><div class="formfoot"><button class="btn primary" type="submit">Melden</button><span class="err" id="mga-err" role="alert"></span></div></form>`+(S.maengel||[]).filter(x=>x.mid===m.id).slice(-5).reverse().map(x=>`<article class="acard"><div class="rcl"><b>${esc(x.objekt)}: ${esc(x.art.join(', '))}</b><span class="pill ${x.status==='behoben'?'s-ok':x.prio?'s-crit':'s-warn'}">${esc(x.status)}</span></div><span class="hint">${esc(x.t)}</span></article>`).join('');
   }else{
-    body=tab==='chat'?workerChat(m):`<form class="acard" id="appbeleg" novalidate><b>Beleg fotografieren</b><div class="fgrid">${belegFormFields('ab')}</div><div class="formfoot"><button class="btn primary" type="submit">Beleg senden</button><span class="err" id="ab-err" role="alert"></span></div></form>`;
+    body=tab==='chat'?workerChat(m):`<form class="acard" id="appbeleg" novalidate><b>Beleg fotografieren</b><span class="hint">Nur den Beleg fotografieren. Private Daten auf dem Beleg (z. B. Kartennummer) vorher abdecken.</span><div class="fgrid">${belegFormFields('ab')}</div><div class="formfoot"><button class="btn primary" type="submit">Beleg senden</button><span class="err" id="ab-err" role="alert"></span></div></form>`;
   }
   const n1=myB.filter(b=>{const x=b.team.find(z=>z.mid===m.id);return x.status==='gesendet'||x.status==='frage'}).length;
+  if(isWorker())return `<div class="wrap appwrap worker"><div class="phone"><div class="phead">${esc(FIRMA.name)} <span>${esc(m.name)}</span></div>${appTabs(tab,n1,myBes)}<div class="pbody">${ui.appToast?`<div class="toast" role="status">${esc(ui.appToast)}</div>`:''}${body}</div></div></div>`;
   return `<div class="wrap appwrap">
     <div class="appintro"><div class="label">Für das Team</div><h2>Mitarbeiter-App</h2>
       <p>Jeder Mitarbeiter sieht seine Einsätze, bestätigt mit einem Tipp oder stellt Fragen. Bauleiter füllen das Besichtigungsprotokoll vor Ort aus, daraus berechnet die KI sofort das Angebot. Belege werden einfach fotografiert.</p>
       <div class="field" style="max-width:280px"><label for="app-mid">Angemeldet als</label><select id="app-mid">${S.mitarbeiter.map(x=>`<option value="${x.id}" ${x.id===m.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
       <p style="font-size:.88rem">Alles, was hier passiert, siehst du sofort im Büro.</p></div>
     <div class="phone"><div class="phead">Betonfräsen <span>${esc(m.name)}</span></div>
-      <nav class="apptabs" role="tablist"><button role="tab" data-act="appTab" data-v="einsaetze" aria-selected="${tab==='einsaetze'}">Einsätze${n1?' ('+n1+')':''}</button><button role="tab" data-act="appTab" data-v="besichtigung" aria-selected="${tab==='besichtigung'}">Besichtigung${myBes.length?' ('+myBes.length+')':''}</button><button role="tab" data-act="appTab" data-v="beleg" aria-selected="${tab==='beleg'}">Beleg</button><button role="tab" data-act="appTab" data-v="chat" aria-selected="${tab==='chat'}">WhatsApp</button><button role="tab" data-act="appTab" data-v="melden" aria-selected="${tab==='melden'}">Mangel</button></nav>
+      ${appTabs(tab,n1,myBes)}
       <div class="pbody">${ui.appToast?`<div class="toast" role="status">${esc(ui.appToast)}</div>`:''}${body}</div></div>
   </div>`;
 }
@@ -2692,10 +2908,12 @@ let RUNG=new Set();
 function alarmRing(){const L=alarmsFor().filter(m=>!RUNG.has(m.id));if(!L.length)return;L.forEach(m=>RUNG.add(m.id));
   try{const C=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7,1.4,1.75,2.1].forEach(t=>{const o=C.createOscillator(),g=C.createGain();o.type='square';o.frequency.value=t<1?880:660;g.gain.setValueAtTime(.15,C.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,C.currentTime+t+.3);o.connect(g);g.connect(C.destination);o.start(C.currentTime+t);o.stop(C.currentTime+t+.3)})}catch(e){}
   try{if('Notification' in window&&Notification.permission==='granted')L.forEach(m=>new Notification('ALARM: '+m.objekt,{body:m.art.join(', ')+' – '+m.von+(m.text?': '+m.text.slice(0,80):''),tag:m.id,requireInteraction:true}))}catch(e){}}
+function mgKeep(t){const m=/^(mga|mgb)-(fz|txt)$/.exec(t.id||'');if(!m)return false;const st=ui['mg_'+m[1]]=ui['mg_'+m[1]]||{};st[m[2]]=t.value;return true}
+document.addEventListener('input',e=>{mgKeep(e.target)});
 function mgFields(p){const st=ui['mg_'+p]||{};return `<div class="field full"><label for="${p}-fz">Was ist kaputt? *</label><select id="${p}-fz"><option value="">– Fahrzeug / Maschine wählen –</option>${(S.fahrzeuge||[]).map(f=>`<option value="${f.id}" ${st.fz===f.id?'selected':''}>${esc(f.name)}${f.kennz?' ('+esc(f.kennz)+')':''}</option>`).join('')}<option value="_" ${st.fz==='_'?'selected':''}>Etwas anderes</option></select></div>
   <div class="field full"><span class="flabel">Was ist los? (mehrere möglich)</span>${chips(p+'-art',MG_ART,st.art||[],true)}</div>
   <div class="field full"><span class="flabel">Läuft es noch? *</span>${chips(p+'-lauf',MG_LAUF,st.laeuft||'',false)}<span class="hint">„steht still“ löst sofort Alarm aus.</span></div>
-  <div class="field full"><label for="${p}-txt">Kurz beschreiben</label><textarea id="${p}-txt" rows="2" placeholder="z. B. LKW 2 springt nicht an, Batterie leer?"></textarea>${dictBtn(p+'-txt')}</div>
+  <div class="field full"><label for="${p}-txt">Kurz beschreiben</label><textarea id="${p}-txt" rows="2" placeholder="z. B. LKW 2 springt nicht an, Batterie leer?">${esc(st.txt||'')}</textarea>${dictBtn(p+'-txt')}</div>
   <div class="field full"><label for="${p}-foto">Foto</label><input id="${p}-foto" type="file" accept="image/*" capture="environment" data-mgfoto="${p}"></div>`}
 function maengelPanel(){const L=(S.maengel||[]).slice().sort((a,b)=>(a.status==='behoben')-(b.status==='behoben')||b.prio-a.prio||(a.t<b.t?1:-1)).slice(0,30),E=mgEmpf();
   const card=mg=>{const v=mg.status!=='behoben'&&mg.prio?mgVorschlag(mg):null;
@@ -2762,6 +2980,7 @@ function xSubmit(fid,gv,form){const err=(id,t)=>{const el=document.getElementByI
   return false}
 
 function xChange(t){const d=t.dataset||{},A=id=>(S.aufgaben||[]).find(x=>x.id===id);
+  if(mgKeep(t))return true;
   if(d.agchk){const a=A(d.agchk);a.check[+d.i].ok=t.checked;save();render();return true}
   if(d.agwert){const a=A(d.agwert);a.check[+d.i].wert=t.value;save();return true}
   if(d.teilers){const a=A(d.teilers);a.teile[+d.i].ersatz=t.value;a.log.push({t:stamp(),von:whoAmI(),text:'Ersatz für „'+a.teile[+d.i].name+'“: '+t.value});save();return true}
@@ -2806,14 +3025,15 @@ const XACT={
 };
 
 function render(){
-  ['kundenseite','buero','app'].forEach(k=>document.getElementById('sw-'+k).setAttribute('aria-pressed',ui.mode===k));
-  const ts=document.getElementById('tenant');ts.innerHTML=TENANTS.map(t=>`<option value="${t.id}" ${t.id===FIRMA.id?'selected':''}>${esc(t.name)}</option>`).join('');
+  const wk=isWorker();if(wk){ui.mode='app';ui.appMid=SRV.mid}
+  ['kundenseite','buero','app'].forEach(k=>{const el=document.getElementById('sw-'+k);el.setAttribute('aria-pressed',ui.mode===k);el.hidden=wk&&k!=='app'});
+  const ts=document.getElementById('tenant');ts.hidden=tenantList().length<2;ts.innerHTML=tenantList().map(t=>`<option value="${t.id}" ${t.id===FIRMA.id?'selected':''}>${esc(t.name)}</option>`).join('');
   document.getElementById('app').innerHTML=(ui.mode==='kundenseite'?'':alarmBar())+(ui.mode==='kundenseite'?renderSite():ui.mode==='app'?renderApp():renderPortal());
   if(ui.mode==='kundenseite')syncFirma();
   initSig();
 }
 function syncFirma(){const w=document.getElementById('wrap-firma');const p=document.getElementById('f-typ-privat');if(w&&p)w.hidden=p.checked}
-function setMode(m){ui.mode=m;try{history.replaceState(null,'','#'+m)}catch(e){}render();window.scrollTo(0,0)}
+function setMode(m){if(isWorker())m='app';ui.mode=m;try{history.replaceState(null,'','#'+m)}catch(e){}render();window.scrollTo(0,0)}
 function go(view){ui.view=view;ui.mode='buero';render();window.scrollTo(0,0)}
 function openV(id,doc){ui.id=id;ui.view='vorgang';ui.doc=doc||null;ui.payErr='';ui.mode='buero';render();if(doc){const el=document.getElementById('docs');if(el)el.scrollIntoView();else window.scrollTo(0,0)}else window.scrollTo(0,0)}
 function shrink(file,max,cb){const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.7))};img.src=r.result};r.readAsDataURL(file)}
@@ -2825,8 +3045,12 @@ function teamMsg(b,mid,von,text,status){const x=b.team.find(z=>z.mid===mid);if(!
 function act(a,b,e){
   const val=b.dataset.v,id=b.dataset.id;
   if(a!=='reset')ui.resetArmed=false;
+  if(a==='zugPw'){zugSave({name:id,rolle:b.dataset.r,mid:b.dataset.m});return}
+  if(a==='zugAkt'){zugApi('api/users/aktiv',{name:id,aktiv:val==='1'}).then(zugLoad).catch(err=>{ZUG.msg=err.message;render()});return}
+  if(a==='zugClose'){ZUG.pass=null;render();return}
   if(a!=='bkRestore')ui.restoreArmed=false;
   if(a!=='sampleLoad')ui.sampleArmed=false;
+  if(a!=='altDel')ui.altArm=false;
   const v=id?byId(id):null;
   if(XACT[a]){XACT[a](b,val,id,e);return}
   switch(a){
@@ -2842,7 +3066,7 @@ function act(a,b,e){
     case 'demoFill':{const set=(i,x)=>{const el=document.getElementById(i);if(el)el.value=x};
       document.getElementById('f-typ-firma').checked=true;document.getElementById('f-wo-bau').checked=true;syncFirma();
       set('f-firma','Logistikpark Süd GmbH');set('f-name','Frau L. Richter');set('f-mail','l.richter@logistikpark.example');set('f-tel','06402 55443');set('f-strasse','Industriering 7');set('f-ort','35001 Beispielhausen');
-      set('f-objekt','Hallenboden Halle B');set('f-material','Beton, alte Beschichtung');set('f-flaeche','1600');set('f-verfahren','Untergrundvorbereitung für Beschichtung');set('f-termin',addDays(today(),45));set('f-notiz','Strom 400 V ist in der Halle vorhanden. Zufahrt über Tor 3, Höhe 4 m.');document.getElementById('f-dsgvo').checked=true;return}
+      set('f-objekt','Hallenboden Halle B');set('f-material','Beton, alte Beschichtung');set('f-flaeche','1600');set('f-verfahren','Untergrundvorbereitung für Beschichtung');set('f-termin',addDays(today(),45));set('f-notiz','Strom 400 V ist in der Halle vorhanden. Zufahrt über Tor 3, Höhe 4 m.');return}
     /* Posteingang */
     case 'mail':ui.mail=id;render();return;
     case 'mailForm':ui.mailForm=!ui.mailForm;render();return;
@@ -2865,7 +3089,8 @@ function act(a,b,e){
       save();openV(nid);return}
     /* Freigaben */
     case 'gotoOut':ui.outFocus=id;go('freigaben');{const el=document.getElementById('out-'+id);if(el)el.scrollIntoView()}return;
-    case 'outOk':{const o=S.outbox.find(z=>z.id===id);approveOut(o,document.getElementById('ot-'+id).value);save();render();if(isMail(o.an))openMail(o.an,o.betreff,o.text);return}
+    case 'outOk':{const o=S.outbox.find(z=>z.id===id);approveOut(o,document.getElementById('ot-'+id).value);ui.outMsg=null;save();render();if(isMail(o.an)){if(SRV.on&&SRV.smtp)srvMail(o);else openMail(o.an,o.betreff,o.text)}return}
+    case 'outMailto':{const o=S.outbox.find(z=>z.id===id);if(o)openMail(o.an,o.betreff,o.text);ui.outMsg=null;render();return}
     case 'outNo':{const o=S.outbox.find(z=>z.id===id);o.status='verworfen';o.gesendet=stamp();const w=o.vid?byId(o.vid):null;if(w&&o.typ==='Rechnung')w.reEntwurf=false;if(w)addLog(w,o.typ+'-Entwurf verworfen');save();render();return}
     /* Vorgang */
     case 'vRueck':createOut(v,'Rückfrage',{von:'Büro'});save();render();return;
@@ -2921,6 +3146,22 @@ function act(a,b,e){
     case 'docPdf':ui.docHint='PDF wird erstellt …';render();makePdf(v,val).then(bl=>saveFile((val+'-'+(v.nr[val]||v.id)+'.pdf').replace(/[^\w.\-]/g,'_'),bl)).catch(()=>{ui.docHint='PDF geht gerade nicht. Bitte „Als Textdatei“ nutzen.';render()});return;
     case 'copycsv':copyEl(document.getElementById('csvpre'),b);return;
     case 'zahlung':payNow(v);return;
+    case 'einWa':{const l=EIN.last;if(l&&l.tel)openLink('https://wa.me/'+telIntl(l.tel)+'?text='+encodeURIComponent(l.text));return}
+    case 'einSms':{const l=EIN.last;if(l&&l.tel)openLink('sms:+'+telIntl(l.tel)+'?&body='+encodeURIComponent(l.text));return}
+    case 'einMail':{const l=EIN.last;if(l&&l.mail)openMail(l.mail,'Deine Einladung zur App von '+FIRMA.name,l.text);return}
+    case 'einCopy':{const l=EIN.last;if(l&&navigator.clipboard)navigator.clipboard.writeText(l.link).then(()=>{b.textContent='Kopiert'},()=>{});return}
+    case 'einClose':EIN.last=null;render();return;
+    case 'einZur':zugApi('api/einladungen/'+id+'/zurueck',{}).then(einLoad).catch(err=>{EIN.msg=err.message;render()});return;
+    case 'reStorno':{const g=(document.getElementById('st-grund')||{}).value||'';ui.stGrund=g;
+      if(!g.trim()){ui.stErr='Bitte einen Grund angeben, er steht auf der Stornorechnung.';ui.stArm=v.id;render();return}
+      if(v.status!==7||!v.nr.RE){ui.stErr='Nur eine offene, nicht bezahlte Rechnung kann hier storniert werden.';render();return}
+      if(ui.stArm!==v.id||!ui.stOk){ui.stArm=v.id;ui.stOk=true;ui.stErr='';render();return}
+      const s=sums(v),x={nr:nextNr('ST'),dat:today(),zuRE:v.nr.RE,zuDat:v.dat.RE,steuer:taxMode(v),pos:JSON.parse(JSON.stringify(v.pos)),netto:s.netto,mwst:s.mwst,brutto:s.brutto,grund:g.trim(),von:(curUser()||{}).name||'',t:stamp()};
+      (v.storniert=v.storniert||[]).push(x);
+      delete v.nr.RE;delete v.dat.RE;delete v.dat.faellig;v.status=6;v.reEntwurf=false;
+      addLog(v,'Rechnung '+x.zuRE+' storniert mit Stornorechnung '+x.nr+' ('+x.grund+')');
+      const k=v.kunde;createOut(v,'Stornorechnung',{von:'Büro',betreff:'Stornorechnung '+x.nr+' zu Rechnung '+x.zuRE,text:'Guten Tag '+(k.name||'')+',\n\nunsere Rechnung '+x.zuRE+' vom '+dfmt(x.zuDat)+' heben wir mit der beigefügten Stornorechnung '+x.nr+' auf. Grund: '+x.grund+'. Eine korrigierte Rechnung erhalten Sie gesondert.\n\nMit freundlichen Grüßen\n'+FIRMA.name+'\nTel. '+FIRMA.tel+'\n\nAnhang: Stornorechnung_'+x.nr+'.pdf'+(k.typ==='Firma'?' und Stornorechnung_'+x.nr+'.xml':'')});
+      ui.stArm=null;ui.stOk=false;ui.stGrund='';ui.stErr='';ui.doc='ST'+(v.storniert.length-1);save();render();return}
     /* Einsatzplanung */
     case 'openBs':ui.bs=id;go('baustelle');return;
     case 'einplanen':BS(ui.bs).team.push({mid:b.dataset.mid,status:'entwurf',msgs:[]});save();render();return;
@@ -2943,13 +3184,15 @@ function act(a,b,e){
     /* App */
     case 'appTab':ui.appTab=val;ui.appToast='';render();return;
     case 'appOk':teamMsg(BS(id),ui.appMid,'ma','OK, passt.','bestaetigt');ui.appToast='Bestätigt. Das Büro sieht es sofort.';save();render();return;
+    case 'sichOk':{const bs=BS(id);if(!bs)return;bs.sicher=Object.assign({},bs.sicher||{},{[ui.appMid]:{datum:today(),t:stamp(),punkte:SICHER_PUNKTE.length}});ui.appToast='Sicherheits-Check gespeichert. Gute Arbeit!';save();render();return}
+    case 'appGefahr':{const inp=document.getElementById('app-g-'+id),q=inp.value.trim();if(!q){inp.focus();return}teamMsg(BS(id),ui.appMid,'ma','⚠ GEFAHR gemeldet: '+q,'frage');ui.appToast='Gemeldet. Das Büro sieht es sofort. Bei Verletzten: 112.';save();render();return}
     case 'appAsk':{const inp=document.getElementById('app-q-'+id),q=inp.value.trim();if(!q){inp.focus();return}teamMsg(BS(id),ui.appMid,'ma',q,'frage');ui.appToast='Frage gesendet.';save();render();return}
     case 'hotelRead':hotelRead(b);return;
     case 'undo':{const L=S.undo||[],i=L.findIndex(u=>u.id===id);if(i<0||!UNDO[id])return;const u=L[i],rest=L.slice(0,i);S=JSON.parse(UNDO[id]);S.undo=rest;L.slice(i).forEach(x=>delete UNDO[x.id]);addKi('Rückgängig gemacht: '+u.x);save();render();return}
     /* Manuell anlegen */
     case 'tog':ui[val]=!ui[val];render();return;
     case 'goForm':if(id)ui[id]=true;go(val);return;
-    case 'sampleLoad':if(!ui.sampleArmed){ui.sampleArmed=true;render();return}ui.sampleArmed=false;init(true,true);ui.view='uebersicht';render();return;
+    case 'sampleLoad':if(SRV.on&&S.vorgaenge.length){alert('Beispieldaten würden die echten Daten ersetzen. Im Echtbetrieb nicht möglich.');return}if(!ui.sampleArmed){ui.sampleArmed=true;render();return}ui.sampleArmed=false;init(true,true);ui.view='uebersicht';render();return;
     /* Projekt-Ordner */
     case 'preg':ui.preg=val;render();return;
     case 'pNewToggle':ui.pNew=!ui.pNew;render();return;
@@ -3005,6 +3248,11 @@ function act(a,b,e){
     case 'mailOrdner':{const m=byMail(id);m.status='erledigt';m.ordner=val;addKi('E-Mail „'+m.betreff+'“ nach '+val+' verschoben');save();render();return}
     case 'mailEing':{const m=byMail(id),a=analyseMail(m),sel=document.getElementById('mb-'+id);S.eing.push({id:'ER-'+Date.now().toString(36),lieferant:a.lieferant||m.name,nr:a.rechnungsnr||'',betrag:+a.betrag||0,faellig:a.faellig||'',kat:a.art==='Hotelbuchung'?'Hotel':'Material',baustelle:sel?sel.value:'ALLG',status:'offen',datum:m.datum.slice(0,10),bezahlt:''});m.status='erledigt';m.ordner='Rechnungen';addKi((a.art==='Hotelbuchung'?'Hotelbuchung ':'Rechnung ')+(a.lieferant||m.name)+' erfasst ('+eur(+a.betrag||0)+')');save();render();return}
     case 'eingPaid':{const x=S.eing.find(z=>z.id===id);x.status='bezahlt';x.bezahlt=today();save();render();return}
+    case 'xmlDl':{let v=byId(id);const sv=stView(v,ui.doc);if(sv)v=sv[0];saveFile((v.nr.RE||'Rechnung')+'.xml',new Blob([buildXml(v)],{type:'application/xml'}));return}
+    case 'vFrueh':{const v=byId(id);if(!v)return;if(val==='1'){if(ui.fruehArm!==v.id){ui.fruehArm=v.id;ui.docHint='';render();return}
+      const wie=(document.getElementById('fr-wie')||{}).value||'E-Mail';v.widerruf=Object.assign({},v.widerruf||{},{frueh:{datum:today(),wie,t:stamp(),von:(curUser()||{}).name||''}});addLog(v,'Kunde verlangt Beginn vor Ablauf der Widerrufsfrist ('+wie+')')}
+      else{v.widerruf=Object.assign({},v.widerruf||{},{frueh:null});addLog(v,'Früher Beginn zurückgenommen')}ui.fruehArm=null;save();render();return}
+    case 'vSteuer':{const v=byId(id);if(!v||v.nr.RE)return;v.steuer=taxMode(v)==='13b'?'std':'13b';addLog(v,'Umsatzsteuer: '+(v.steuer==='13b'?'§ 13b UStG (Steuerschuld beim Kunden)':'normal '+S.settings.mwst+' %'));save();render();return}
     case 'kOk':{const c=S.kunden.find(x=>x.nr===val);if(c)c.geprueft=true;save();render();return}
     case 'bkCloud':S.backup=Object.assign(S.backup||{},{cloud:stamp()});addKi('Amazon-Backup ausgeführt (Simulation)');save();render();return;
     case 'bkSave':bkSave();return;
@@ -3024,7 +3272,9 @@ function act(a,b,e){
     case 'chatSugg':chatSend(val);return;
     case 'chatClear':ui.chat=[];AI.chatErr='';render();return;
     case 'aiBeleg':aiBeleg(val,b);return;
-    case 'reset':if(!ui.resetArmed){ui.resetArmed=true;render();return}ui.resetArmed=false;init(true);ui.filter='alle';ui.view='uebersicht';render();return;
+    case 'altDel':{const L=altAnfragen();if(!L.length)return;if(!ui.altArm){ui.altArm=true;render();return}ui.altArm=false;const ids=new Set(L.map(v=>v.id));S.vorgaenge=S.vorgaenge.filter(v=>!ids.has(v.id));S.mails=(S.mails||[]).filter(m=>!ids.has(m.vid));S.outbox=(S.outbox||[]).filter(o=>!ids.has(o.vid));addKi('Datenschutz: '+L.length+' alte Anfragen ohne Auftrag gelöscht');save();render();return}
+    case 'reset':if(SRV.on&&S.vorgaenge.some(v=>v.nr.RE||(v.storniert||[]).length)){ui.resetArmed=false;alert('Es gibt Rechnungen. Diese müssen 8 Jahre aufbewahrt werden (GoBD), deshalb kann nicht alles geleert werden.');return}
+      if(!ui.resetArmed){ui.resetArmed=true;render();return}ui.resetArmed=false;init(true);ui.filter='alle';ui.view='uebersicht';render();return;
   }
 }
 function alertIn(pre,msg){const el=document.getElementById(pre+'-flaeche');if(el){el.focus();el.setCustomValidity(msg);el.reportValidity();setTimeout(()=>el.setCustomValidity(''),2000)}}
@@ -3047,7 +3297,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{
   const t=e.target;
   if(xChange(t))return;
-  if(t.id==='tenant'){save();FIRMA=TENANTS.find(x=>x.id===t.value)||TENANTS[0];try{localStorage.setItem('betonfraesen-mandant',FIRMA.id)}catch(err){}init(false);ui.view='uebersicht';ui.id=null;ui.bs=null;ui.mail=null;render();if(SRV.on&&SRV.user)srvPull();return}
+  if(t.id==='tenant'){if(!AKTIV.includes(t.value))return;save();FIRMA=baseOf(t.value);try{localStorage.setItem('betonfraesen-mandant',FIRMA.id)}catch(err){}init(false);ui.view='uebersicht';ui.id=null;ui.bs=null;ui.mail=null;render();if(SRV.on&&SRV.user)srvPull();return}
   if(t.name==='typ'){syncFirma();return}
   if(t.dataset.bfz){const b=BS(t.dataset.bfz);b.fahrzeuge=b.fahrzeuge||[];if(t.checked){if(!b.fahrzeuge.includes(t.dataset.f))b.fahrzeuge.push(t.dataset.f)}else b.fahrzeuge=b.fahrzeuge.filter(x=>x!==t.dataset.f);b.freigabe=null;save();render();return}
   if(t.dataset.fzh){const f=S.fahrzeuge.find(x=>x.id===t.dataset.fzh);if(f){f.stunden=+t.value||0;wartungTick();save();render()}return}
@@ -3071,13 +3321,18 @@ document.addEventListener('change',e=>{
   if(t.dataset.pr){S.pruef=S.pruef||{};if(t.checked)S.pruef[t.dataset.pr]={von:curUser().name,t:stamp()};else delete S.pruef[t.dataset.pr];save();return}
   if(t.dataset.lead){const l=S.leads.find(x=>x.id===t.dataset.lead);l.status=t.value;save();return}
   if(t.dataset.si){const b=BS(t.dataset.si);b.sicherheit=b.sicherheit||{};b.sicherheit[t.dataset.k]=t.checked;save();return}
+  if(t.dataset.sich){ui.sich=ui.sich||{};ui.sich[t.dataset.sich+'|'+t.dataset.i]=t.checked;render();return}
   if(t.dataset.chk){const s=BS(t.dataset.chk);s.check[+t.dataset.i].ok=t.checked;save();render();return}
   if(t.id==='w-foto'){if(t.files[0])shrink(t.files[0],900,url=>{ui.wImg=url});return}
-  if(t.id==='app-mid'){ui.appMid=t.value;ui.appToast='';render();return}
+  if(t.id==='zg-r'){ui.zgRolle=t.value;const l=document.querySelector('label[for="zg-m"]');if(l)l.textContent='Mitarbeiter'+(t.value==='Mitarbeiter'?' *':' (optional)');return}
+  if(t.id==='zg-m'){const n=document.getElementById('zg-n');if(n&&!n.value)n.value=(S.mitarbeiter.find(m=>m.id===t.value)||{}).name||'';return}
+  if(t.id==='app-mid'){if(isWorker())return;ui.appMid=t.value;ui.appToast='';render();return}
   if(t.id==='pay-art'){ui.payArt=t.value;ui.payErr='';render();return}
   if(t.dataset.belegfoto){ui.belegFile=t.files[0]||null;if(t.files[0]){const pre=t.id.split('-')[0];shrink(t.files[0],700,url=>{ui.belegImg=url;const p=document.getElementById(pre+'-prev');if(p)p.innerHTML='<img src="'+url+'" alt="Vorschau Beleg">'})}return}
   if(t.dataset.vid&&t.type==='file'){const v=byId(t.dataset.vid);[...t.files].slice(0,6).forEach(f=>shrink(f,480,url=>{v.fotos.push(url);save()}));return}
   if(t.dataset.pos!==undefined){const v=byId(ui.id);const p=v.pos[+t.dataset.pos];const f=t.dataset.f;p[f]=(f==='menge'||f==='preis')?Math.max(0,parseFloat(t.value)||0):t.value;save();render();return}
+  if(t.dataset.firma){if(!GF())return;S.settings.firma=Object.assign({},S.settings.firma||{},{[t.dataset.firma]:t.value.trim()});applyFirma();save();render();return}
+  if(t.dataset.stxt){S.settings[t.dataset.stxt]=t.type==='checkbox'?t.checked:t.value.trim();save();return}
   if(t.dataset.set){const k=t.dataset.set;S.settings[k]=k==='format'?t.value:k==='autoBuchen'?t.checked:Math.max(0,parseFloat(t.value)||0);save();return}
   if(t.id==='bes-datum'||t.id==='bes-zeit'||t.id==='bes-mid'){const v=byId(ui.id);v.bes[t.id.slice(4)]=t.value;save();return}
   if(t.id==='au-von'||t.id==='au-bis'){const v=byId(ui.id);v.ausf[t.id.slice(3)]=t.value;save();render();return}
@@ -3093,8 +3348,13 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   if(fid==='chatform'){chatSend(gv('chat-in'));return}
   if(xSubmit(fid,gv,e.target))return;
+  if(fid==='einform'){const b={tenant:FIRMA.id,name:gv('ei-n'),funktion:gv('ei-f'),tel:gv('ei-t'),mail:gv('ei-m'),rolle:gv('ei-r'),mid:gv('ei-x')};EIN.msg='';
+    zugApi('api/einladungen',b).then(j=>{EIN.last=Object.assign({name:b.name,tel:b.tel,mail:b.mail},j);ui.f_ein=false;einLoad()}).catch(err=>{EIN.msg=err.message;render()});return}
+  if(fid==='zugform'){const rolle=gv('zg-r'),mid=gv('zg-m');let name=gv('zg-n');if(!name&&mid)name=(MA(mid)||{}).name||'';
+    if(!name){ZUG.msg='Bitte einen Anmeldenamen angeben.';render();return}if(rolle==='Mitarbeiter'&&!mid){ZUG.msg='Bitte den Mitarbeiter auswählen.';render();return}
+    zugSave({name,rolle,mid});return}
   if(fid==='kuform'){const typ=document.getElementById('ku-privat').checked?'Privat':'Firma';if(!gv('ku-n')||(typ==='Firma'&&!gv('ku-f'))){document.getElementById('ku-err').textContent=typ==='Firma'?'Bitte Firma und Ansprechpartner angeben.':'Bitte den Namen angeben.';return}
-    const po=gv('ku-o').match(/^(\d{5})\s*(.*)$/),k={typ,firma:typ==='Firma'?gv('ku-f'):'',name:gv('ku-n'),mail:gv('ku-m'),tel:gv('ku-t'),strasse:gv('ku-s'),plz:po?po[1]:'',ort:po?po[2]:gv('ku-o'),ustid:gv('ku-u')};
+    const po=gv('ku-o').match(/^(\d{5})\s*(.*)$/),k={typ,firma:typ==='Firma'?gv('ku-f'):'',name:gv('ku-n'),mail:gv('ku-m'),tel:gv('ku-t'),strasse:gv('ku-s'),plz:po?po[1]:'',ort:po?po[2]:gv('ku-o'),ustid:gv('ku-u'),bau13b:typ==='Firma'&&document.getElementById('ku-13b').checked};
     const key=kundeKey(k);if(S.kunden.some(c=>c.key===key)){document.getElementById('ku-err').textContent='Diesen Kunden gibt es schon.';return}
     const n=S.kunden.reduce((a,x)=>Math.max(a,+String(x.nr).slice(2)||0),10000)+1;S.kunden.push(Object.assign(k,{key,nr:'K-'+n,status:'Kunde',angelegt:'Büro',geprueft:true,seit:today(),quelle:gv('ku-q'),unterschrift:null}));ui.f_ku=false;save();render();return}
   if(fid==='vgform'){if(!gv('vg-o')||(!gv('vg-k')&&!gv('vg-kn'))){document.getElementById('vg-err').textContent='Bitte Kunde und Objekt angeben.';return}
@@ -3189,7 +3449,7 @@ document.addEventListener('submit',e=>{
   if(fid!=='reqform')return;
   const typ=document.getElementById('f-typ-privat').checked?'Privat':'Firma',wo=document.getElementById('f-wo-werk').checked?'Werkstatt':'Baustelle';
   const err=document.getElementById('formerr'),miss=[];
-  if(typ==='Firma'&&!gv('f-firma'))miss.push('Firma');if(!gv('f-name'))miss.push('Ansprechpartner');if(!/^\S+@\S+\.\S+$/.test(gv('f-mail')))miss.push('gültige E-Mail');if(!gv('f-objekt'))miss.push('Objekt');if(!document.getElementById('f-dsgvo').checked)miss.push('Einverständnis');
+  if(typ==='Firma'&&!gv('f-firma'))miss.push('Firma');if(!gv('f-name'))miss.push('Ansprechpartner');if(!/^\S+@\S+\.\S+$/.test(gv('f-mail')))miss.push('gültige E-Mail');if(!gv('f-objekt'))miss.push('Objekt');
   if(miss.length){err.textContent='Bitte ergänzen: '+miss.join(', ');return}
   const po=gv('f-ort').match(/^(\d{5})\s*(.*)$/);
   const form={typ:wo,firma:typ==='Firma'?gv('f-firma'):'',name:gv('f-name'),tel:gv('f-tel'),strasse:gv('f-strasse'),plz:po?po[1]:'',ort:po?po[2]:gv('f-ort'),objekt:gv('f-objekt'),untergrund:gv('f-material'),flaeche:parseInt(gv('f-flaeche').replace(/\./g,''),10)||'',leistung:gv('f-verfahren'),termin:gv('f-termin'),notiz:gv('f-notiz')};
@@ -3212,23 +3472,26 @@ function srvLogin(msg){let ov=document.getElementById('srvlogin');if(!ov){ov=doc
   ov.innerHTML=`<form id="srv-form" class="panel" style="width:min(380px,100%);display:flex;flex-direction:column;gap:12px" novalidate><h2 style="margin:0">Anmelden</h2><p class="muted" style="margin:0">${esc(FIRMA.name)}</p>
     <div class="field"><label for="srv-n">Name</label><input id="srv-n" autocomplete="username" required></div>
     <div class="field"><label for="srv-p">Passwort</label><input id="srv-p" type="password" autocomplete="current-password" required></div>
-    <button class="btn primary" type="submit">Anmelden</button><span class="err" role="alert" id="srv-e">${esc(msg||'')}</span></form>`;
+    <button class="btn primary" type="submit">Anmelden</button><span class="err" role="alert" id="srv-e">${esc(msg||'')}</span>
+    <p class="muted" style="margin:0;font-size:.82rem;text-align:center"><a href="impressum">Impressum</a> · <a href="datenschutz">Datenschutz</a></p></form>`;
   document.getElementById('srv-n').focus();
   document.getElementById('srv-form').onsubmit=async ev=>{ev.preventDefault();ev.stopPropagation();const e=document.getElementById('srv-e');e.textContent='';
     try{const r=await fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({name:gval('srv-n'),pass:document.getElementById('srv-p').value})});const j=await r.json().catch(()=>({}));
-      if(!r.ok){e.textContent=j.error||'Anmeldung fehlgeschlagen.';return}SRV.user=j.user;SRV.rolle=j.rolle;ov.remove();await srvPull()}catch(err){e.textContent='Server nicht erreichbar.'}}}
+      if(!r.ok){e.textContent=j.error||'Anmeldung fehlgeschlagen.';return}SRV.user=j.user;SRV.rolle=j.rolle;SRV.mid=j.mid||'';ov.remove();await srvPull()}catch(err){e.textContent='Server nicht erreichbar.'}}}
 async function srvLogout(){try{await fetch('api/logout',{method:'POST',credentials:'same-origin'})}catch(e){}SRV.user='';try{localStorage.removeItem(keyOf())}catch(e){}S=emptyState();migrate();render();srvBadge();srvLogin('Abgemeldet.')}
+/* Mitarbeiter-Zugänge bekommen vom Server nur einen Teil des Stands: fehlende Bereiche leer ergänzen, damit nichts abbricht. */
+function srvFill(d){return d&&d.nurMitarbeiter?Object.assign(emptyState(),d):d}
 async function srvPull(){SRV.status='lädt …';srvBadge();
   try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{credentials:'same-origin'});if(r.status===401){SRV.user='';srvBadge();srvLogin('Sitzung abgelaufen. Bitte neu anmelden.');return}
     const j=await r.json();SRV.ver[FIRMA.id]=j.version||0;
-    if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=j.data;migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
+    if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=srvFill(j.data);migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
     render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
 async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();const fid=FIRMA.id,sent=JSON.stringify(S);
   try{const r=await fetch('api/state/'+encodeURIComponent(fid),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:JSON.parse(sent),version:SRV.ver[fid]||0})});const j=await r.json().catch(()=>({}));
     if(r.status===401){SRV.user='';srvLogin('Sitzung abgelaufen. Bitte neu anmelden. Deine letzte Änderung ist lokal gespeichert.')}
     else if(r.status===409&&fid===FIRMA.id){const theirs=j.data,c={n:0};SRV.ver[fid]=j.version||0;
       if(theirs){const base=SRV.base[fid]?JSON.parse(SRV.base[fid]):null,mine=JSON.parse(JSON.stringify(S));
-        if(base){S=merge3(base,mine,JSON.parse(JSON.stringify(theirs)),c)}else{S=theirs;c.n=1}
+        if(base){S=srvFill(merge3(base,mine,JSON.parse(JSON.stringify(theirs)),c))}else{S=srvFill(theirs);c.n=1}
         SRV.base[fid]=JSON.stringify(theirs);migrate();
         if(c.n){try{localStorage.setItem('betonfraesen-konflikt-'+fid,JSON.stringify({am:new Date().toISOString(),stand:mine}))}catch(e){}}
         try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}
@@ -3240,7 +3503,8 @@ async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=tru
   SRV.busy=false;srvBadge();if(SRV.again){SRV.again=false;srvQueue()}}
 function srvQueue(){if(!SRV.on||!SRV.user)return;SRV.dirty=true;clearTimeout(SRV.timer);SRV.timer=setTimeout(srvPush,1200)}
 (async()=>{if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('api/health',{credentials:'same-origin'});if(!r.ok)return;const j=await r.json();if(!j||j.app!=='ard-betriebssystem')return;
-  SRV.on=true;if(j.user){SRV.user=j.user;SRV.rolle=j.rolle;await srvPull()}else{srvBadge();srvLogin()}}catch(e){}})();
+  if(Array.isArray(j.tenants)&&j.tenants.length){AKTIV=j.tenants.filter(id=>TENANTS.some(t=>t.id===id));if(!AKTIV.includes(FIRMA.id)){FIRMA=baseOf(AKTIV[0]);init(false)}render()}
+  SRV.on=true;SRV.smtp=!!j.smtp;if(j.user){SRV.user=j.user;SRV.rolle=j.rolle;SRV.mid=j.mid||'';await srvPull()}else{srvBadge();srvLogin()}}catch(e){}})();
 window.addEventListener('online',()=>{if(SRV.on&&SRV.user)srvPush()});
 (async()=>{if(!(window.claude&&typeof window.claude.use==='function'))return;
   const [s,dl,dc]=await Promise.all([window.claude.use('sample').catch(()=>null),window.claude.use('downloads').catch(()=>null),window.claude.use('dictation').catch(()=>null)]);

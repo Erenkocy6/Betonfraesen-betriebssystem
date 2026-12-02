@@ -36,17 +36,25 @@ jobs:
         run: |
           set -e
           curl -fsS http://127.0.0.1:3000/ | grep -q "Betonfräsen"
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/state/hk)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/state/bf)" = "401"
           PASS=$(docker compose exec -T app node adduser.js "Test Chef" "Geschäftsführung" | sed -n 's/^Passwort: //p')
           test -n "$PASS"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Test Chef","pass":"falsch"}' http://127.0.0.1:3000/api/login)" = "401"
           curl -fsS -c jar -H 'Content-Type: application/json' -d "{\"name\":\"Test Chef\",\"pass\":\"$PASS\"}" http://127.0.0.1:3000/api/login
-          curl -fsS -b jar http://127.0.0.1:3000/api/state/hk | grep -q '"version":0'
-          curl -fsS -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"vorgaenge":[],"test":1}}' http://127.0.0.1:3000/api/state/hk | grep -q '"version":1'
-          curl -fsS -b jar http://127.0.0.1:3000/api/state/hk | grep -q '"test":1'
-          test "$(curl -s -o /dev/null -w '%{http_code}' -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"x":1}}' http://127.0.0.1:3000/api/state/hk)" = "409"
+          curl -fsS -b jar http://127.0.0.1:3000/api/state/bf | grep -q '"version":0'
+          curl -fsS -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"vorgaenge":[],"test":1}}' http://127.0.0.1:3000/api/state/bf | grep -q '"version":1'
+          curl -fsS -b jar http://127.0.0.1:3000/api/state/bf | grep -q '"test":1'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b jar -X PUT -H 'Content-Type: application/json' -d '{"version":0,"data":{"x":1}}' http://127.0.0.1:3000/api/state/bf)" = "409"
           test "$(curl -s -o /dev/null -w '%{http_code}' -b jar http://127.0.0.1:3000/api/state/unbekannt)" = "404"
           curl -fsS -b jar http://127.0.0.1:3000/api/audit | grep -q 'speichern'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/state/hk)" = "401"
+          curl -fsS http://127.0.0.1:3000/impressum | grep -q "§ 5 DDG"
+          curl -fsS http://127.0.0.1:3000/datenschutz | grep -q "Art. 13\|Ihre Rechte"
+          curl -fsS -o /dev/null http://127.0.0.1:3000/vendor/fonts/fonts.css
+          curl -fsS -o /dev/null http://127.0.0.1:3000/vendor/jspdf.umd.min.js
+          ! curl -fsS http://127.0.0.1:3000/ | grep -q "fonts.googleapis\|cdnjs"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/einladung/abcdefghijklmnopqrstuvwx)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b jar -X POST -H 'Content-Type: application/json' -d '{"name":"Max Test","tel":"0170 1"}' http://127.0.0.1:3000/api/einladungen)" = "200"
           echo "Alle Tests bestanden"
 
       - name: Sicherung vorhanden
