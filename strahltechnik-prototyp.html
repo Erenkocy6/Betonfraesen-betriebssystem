@@ -722,6 +722,11 @@ function createOut(v,typ,extra){
   else if(typ==='Rechnung'){betreff='Rechnung {RE}';text=anrede+'anbei erhalten Sie unsere Rechnung {RE} über '+eur(s.brutto)+'. Bitte überweisen Sie den Betrag innerhalb von '+S.settings.zahlungsziel+' Tagen.'+gruss+'\n\nAnhang: Rechnung_{RE}.pdf'+(k.typ==='Firma'?' und Rechnung_{RE}.xml ('+S.settings.format+')':'')}
   S.outbox.push({id:'O-'+Date.now().toString(36)+Math.floor(Math.random()*1e4),vid:v?v.id:'',typ,an:extra.an||(k?k.mail:''),betreff,text,status:'offen',von:extra.von||'KI',t:stamp(),aid:extra.aid||'',menge:extra.menge||0});
 }
+/* Die App sendet nie selbst: sie öffnet das E-Mail-Programm, WhatsApp oder SMS mit dem fertigen Text, ein Mensch drückt auf Senden. */
+const isMail=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x||'').trim());
+function openLink(href){const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+function openMail(to,subj,body){openLink('mailto:'+encodeURI(String(to).trim())+'?subject='+encodeURIComponent(subj||'')+'&body='+encodeURIComponent(String(body||'').slice(0,1800)))}
+function telIntl(t){let d=String(t||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))return d.slice(1);if(d.startsWith('00'))return d.slice(2);if(d.startsWith('0'))return '49'+d.slice(1);return d}
 function approveOut(o,text){
   const v=o.vid?byId(o.vid):null;
   o.text=text;
@@ -733,7 +738,7 @@ function approveOut(o,text){
   if(o.typ==='Auftragsbestätigung'&&v&&v.ausf)v.ausf.gesendet=true;
   if(o.typ==='Bestellung'){const a=S.lager.artikel.find(x=>x.id===o.aid);if(a)a.bestellt=o.menge}
   o.status='gesendet';o.gesendet=stamp();
-  if(v)addLog(v,o.typ+(o.typ==='Rechnung'?' '+v.nr.RE:'')+' an '+o.an+' gesendet (freigegeben)');
+  if(v)addLog(v,o.typ+(o.typ==='Rechnung'?' '+v.nr.RE:'')+' an '+o.an+' freigegeben'+(isMail(o.an)?', E-Mail zum Senden geöffnet':''));
 }
 
 /* ---------- KI-Analyse (im Prototyp regelbasiert) ---------- */
@@ -841,7 +846,7 @@ function viewKunden(){
   <div class="notice"><b>Läuft automatisch</b>Die KI legt jeden neuen Kontakt aus E-Mail, Formular oder Telefon als Interessent an und füllt die Daten aus. Sobald der Kunde unterschrieben hat, wird er automatisch als Kunde mit Kundennummer gespeichert. Du kontrollierst nur noch.</div>
   ${pruef.length?`<h3 style="font-size:1.05rem;margin:0">Zu prüfen (${pruef.length})</h3>${pruef.map(card).join('')}`:'<div class="notice ok"><b>Alles geprüft</b>Keine neuen Kundendaten offen.</div>'}
   <section class="panel" style="padding:6px 8px"><div class="tablebox"><table><thead><tr><th>Nr.</th><th>Kunde</th><th>Status</th><th>Kontakt</th><th>Herkunft</th><th class="num">Vorgänge</th><th class="num">Umsatz brutto</th><th>Geprüft</th></tr></thead>
-  <tbody>${S.kunden.map(c=>{const s=stats(c);return `<tr><td class="mono">${esc(c.nr)}</td><td><b>${esc(kName(c))}</b>${c.typ==='Firma'?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td><span class="pill ${c.status==='Kunde'?'s-ok':'s-info'}">${c.status}</span></td><td>${esc(c.mail)}<br><span class="muted">${esc(c.tel)}</span></td><td>${esc(c.quelle)}</td><td class="num">${s.n}</td><td class="num">${eur(s.u)}</td><td>${c.geprueft?'✓':'<span class="pill s-warn">offen</span>'}</td></tr>`}).join('')}</tbody></table></div></section>`;
+  <tbody>${S.kunden.length?'':'<tr><td colspan="8" class="muted">Noch keine Kunden. Lege oben über „+ Kunde anlegen“ den ersten an.</td></tr>'}${S.kunden.map(c=>{const s=stats(c);return `<tr><td class="mono">${esc(c.nr)}</td><td><b>${esc(kName(c))}</b>${c.typ==='Firma'?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td><span class="pill ${c.status==='Kunde'?'s-ok':'s-info'}">${c.status}</span></td><td>${esc(c.mail)}<br><span class="muted">${esc(c.tel)}</span></td><td>${esc(c.quelle)}</td><td class="num">${s.n}</td><td class="num">${eur(s.u)}</td><td>${c.geprueft?'✓':'<span class="pill s-warn">offen</span>'}</td></tr>`}).join('')}</tbody></table></div></section>`;
 }
 
 /* ---------------- Datensicherung ---------------- */
@@ -886,6 +891,7 @@ function viewSicherung(){
 
 /* ---------------- Team: Sprachen, Trupps, Checkliste, Aufgaben ---------------- */
 function kanalOf(m){return m.whatsappOk?'WhatsApp':m.tel?'SMS':'E-Mail'}
+function maLink(m,text){const k=kanalOf(m),t=telIntl(m.tel);if(k==='WhatsApp'&&t)return 'https://wa.me/'+t+'?text='+encodeURIComponent(text);if(k==='SMS'&&t)return 'sms:+'+t+'?&body='+encodeURIComponent(text);if(isMail(m.mail))return 'mailto:'+encodeURI(String(m.mail).trim())+'?subject='+encodeURIComponent('Neuer Einsatz')+'&body='+encodeURIComponent(text);return ''}
 const LANGN={de:'Deutsch',tr:'Türkisch',bg:'Bulgarisch'};
 const TX={
   de:{hallo:'Hallo',neu:'neuer Einsatz',wann:'Zeitraum',abfahrt:'Abfahrt',termin:'Termin auf der Baustelle',maschine:'Maschine',hotel:'Unterkunft',vorort:'Vor Ort',hinweis:'Hinweis',bitte:'Bitte mit OK bestätigen oder Fragen hier stellen. Vor der Abfahrt bitte die Checkliste in der App abhaken.',welche:'Zu welcher Baustelle gehört das?',abgelegt:'Abgelegt im Ordner {b}, {d}.',frage:'Danke, ich habe deine Frage ans Büro weitergegeben.',ok:'Danke, der Einsatz ist bestätigt.',aufmass:'Aufmaß erhalten: {f} m²{t}. Danke!',tiefe:'Wie tief wurde gefräst (in cm)?',fahrt:'Gute Fahrt! Ist alles von der Checkliste geladen?',unklar:'Verstanden, ich gebe es ans Büro weiter.',willkommen:'Hallo {n}! Hier kannst du mir Fotos, Rechnungen, das Aufmaß und Fragen schicken. Ich lege alles im richtigen Baustellen-Ordner ab.',werkstatt:'Werkstatt'},
@@ -1782,7 +1788,7 @@ function viewFreigaben(){
   const card=o=>{const v=o.vid?byId(o.vid):null;return `<section class="panel out" id="out-${o.id}"><div class="outmeta"><span class="pill s-warn">${esc(o.typ)}</span><span class="chip">${o.von==='KI'?'Entwurf der KI':'Entwurf aus dem Büro'}</span>${v?`<button class="linkbtn" data-act="open" data-id="${v.id}">${v.id} · ${esc(kName(v.kunde))}</button>`:''}<span class="muted mono" style="margin-left:auto;font-size:.8rem">${dfmt(o.t.slice(0,10))} ${esc(o.t.slice(11))}</span></div>
     <dl class="kv"><dt>An</dt><dd>${esc(o.an)}</dd><dt>Betreff</dt><dd><b>${esc(o.betreff.split('{RE}').join('[Nr. beim Senden]'))}</b></dd>${v&&(o.typ==='Angebot'||o.typ==='Rechnung')?`<dt>Betrag</dt><dd>${eur(sums(v).brutto)} brutto</dd>`:''}</dl>
     <label class="label" for="ot-${o.id}">Nachricht, kann bearbeitet werden${o.typ==='Rechnung'?' ({RE} wird zur Rechnungsnummer)':''}</label><textarea id="ot-${o.id}">${esc(o.text)}</textarea>${aiOutBar(o)}
-    <div class="inrow"><button class="btn primary" data-act="outOk" data-id="${o.id}">Freigeben und senden</button><button class="btn ghost" data-act="outNo" data-id="${o.id}">Verwerfen</button>${v&&(o.typ==='Angebot'||o.typ==='Auftragsbestätigung'||o.typ==='Rechnung')?`<button class="btn ghost" data-act="openDoc" data-id="${v.id}" data-v="${o.typ==='Angebot'?'AN':o.typ==='Rechnung'?'RE':'AU'}">Anhang ansehen</button>`:''}</div></section>`};
+    <div class="inrow"><button class="btn primary" data-act="outOk" data-id="${o.id}">${isMail(o.an)?'Freigeben und E-Mail öffnen':'Freigeben'}</button><button class="btn ghost" data-act="outNo" data-id="${o.id}">Verwerfen</button>${v&&(o.typ==='Angebot'||o.typ==='Auftragsbestätigung'||o.typ==='Rechnung')?`<button class="btn ghost" data-act="openDoc" data-id="${v.id}" data-v="${o.typ==='Angebot'?'AN':o.typ==='Rechnung'?'RE':'AU'}">Anhang ansehen</button>`:''}</div></section>`};
   return `<div class="pagehead"><div><div class="label">Nichts geht ohne dich raus</div><h2>Freigaben</h2></div></div>
   <div class="notice"><b>So arbeitet die KI mit</b>Die KI liest E-Mails, legt Vorgänge an und schreibt Rückfragen, Angebote, Auftragsbestätigungen und Bestellungen vor. Alles, was an Kunden oder Lieferanten geht, landet hier und wird erst nach deinem Klick verschickt.</div>
   ${off.length?off.map(card).join(''):'<div class="panel"><p class="muted" style="margin:0">Nichts zu prüfen.</p></div>'}
@@ -1798,7 +1804,7 @@ function viewList(){
   <section class="panel" style="padding:6px 8px"><div class="tablebox"><table>
     <thead><tr><th>Vorgang</th><th>Kunde</th><th>Objekt</th><th>Art</th><th>Status</th><th class="num">Betrag brutto</th></tr></thead>
     <tbody>${list.length?list.map(v=>`<tr class="click" data-act="open" data-id="${v.id}" data-search="${esc((v.id+' '+kName(v.kunde)+' '+v.objekt+' '+Object.values(v.nr).join(' ')).toLowerCase())}">
-      <td class="mono">${v.id}</td><td>${esc(kName(v.kunde))}</td><td>${esc(v.objekt)}</td><td><span class="chip">${v.typ}</span></td><td>${pill(v)}</td><td class="num">${v.pos.length?eur(sums(v).brutto):'–'}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">Keine Vorgänge in diesem Status.</td></tr>`}</tbody>
+      <td class="mono">${v.id}</td><td>${esc(kName(v.kunde))}</td><td>${esc(v.objekt)}</td><td><span class="chip">${v.typ}</span></td><td>${pill(v)}</td><td class="num">${v.pos.length?eur(sums(v).brutto):'–'}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">${ui.filter==='alle'?'Noch keine Vorgänge. Lege oben über „+ Anfrage oder Angebot“ den ersten an.':'Keine Vorgänge in diesem Status.'}</td></tr>`}</tbody>
   </table></div></section>`;
 }
 function protForm(v,pre){
@@ -1896,8 +1902,8 @@ function actionPanel(v,s){
       return box('Angebot ist beim Kunden',`<p>Angebot ${esc(v.nr.AN)} über ${eur(s.brutto)} wurde gesendet.</p><div>${btn('vAuftrag','Kunde hat unterschrieben: Auftrag anlegen')}</div>`);
     case 4:if(v.typ!=='Baustelle')return box('Auftrag',`<p>Wenn die Teile da sind, Wareneingang buchen. Sie stehen dann im Lager unter Kundenware.</p><div>${btn('vStart','Ware angenommen: Bearbeitung starten')}</div>`);
       if(pend)return box('Auftrag',pendHtml);
-      if(!a.gesendet)return box('Auftrag',`<p>Ausführungszeitraum und bauseitige Leistungen links festlegen. Daraus entsteht die Auftragsbestätigung für den Kunden.</p><div><button class="btn primary" data-act="vAbOut" data-id="${v.id}" ${a.von&&a.bis?'':'disabled'}>Auftragsbestätigung (Entwurf)</button></div>${a.von&&a.bis?'':'<p class="hint">Erst Von und Bis eintragen.</p>'}`);
-      return box('Auftrag bestätigt',`${a.kundeOk?'':`<p>Der Kunde soll bestätigen, dass Strom, Wasser und Co. bereitstehen.</p><div>${btn('vKundeOk','Kunde hat bestätigt (Simulation)','')}</div>`}<p>${a.bid&&BS(a.bid)?'Das Team ist in der Einsatzplanung.':'Noch kein Einsatz geplant.'}</p><div class="inrow">${a.bid&&BS(a.bid)?`<button class="btn" data-act="openBs" data-id="${a.bid}">Zur Einsatzplanung</button>`:btn('vMkBs','Einsatz anlegen','')}${btn('vStart','Ausführung starten')}</div>`);
+      if(!a.gesendet)return box('Auftrag',`<p>Ausführungszeitraum und bauseitige Leistungen unter „Ausführung“ festlegen. Daraus entsteht die Auftragsbestätigung für den Kunden.</p><div><button class="btn primary" data-act="vAbOut" data-id="${v.id}" ${a.von&&a.bis?'':'disabled'}>Auftragsbestätigung (Entwurf)</button></div>${a.von&&a.bis?'':'<p class="hint">Erst Von und Bis eintragen.</p>'}`);
+      return box('Auftrag bestätigt',`${a.kundeOk?'':`<p>Der Kunde soll bestätigen, dass Strom, Wasser und Co. bereitstehen.</p><div>${btn('vKundeOk','Kunde hat bestätigt','')}</div>`}<p>${a.bid&&BS(a.bid)?'Das Team ist in der Einsatzplanung.':'Noch kein Einsatz geplant.'}</p><div class="inrow">${a.bid&&BS(a.bid)?`<button class="btn" data-act="openBs" data-id="${a.bid}">Zur Einsatzplanung</button>`:btn('vMkBs','Einsatz anlegen','')}${btn('vStart','Ausführung starten')}</div>`);
     case 5:{let team='';if(a&&a.bid&&BS(a.bid)){const b=BS(a.bid);team=`<p>${esc(b.name)}: ${b.team.length} Mitarbeiter, ${b.team.filter(x=>x.status==='bestaetigt').length} bestätigt.</p>`}
       return box('In Ausführung',team+aufmassPanel(v)+`<div>${btn('vFertig',v.typ==='Baustelle'?'Fertig: Abnahmeprotokoll erstellen':'Fertig: Lieferschein erstellen')}</div>`)}
     case 6:if(pend)return box('Abnahme',pendHtml);
@@ -1925,12 +1931,13 @@ async function aiAufmass(v){const h=t=>{ui.afHint=t;render()};if(!ui.afImg)retur
     h('Gelesen. Bitte Werte prüfen.'+(r.unsicher?' Unsicher: '+r.unsicher:''))}catch(e){h('Lesen hat nicht geklappt. Bitte von Hand eintragen.')}}
 function aufmassApply(v){const m2=numDe(gval('af-m2')),tage=numDe(gval('af-tage')),wz=numDe(gval('af-wz')),std=numDe(gval('af-std'));
   if(m2===null&&tage===null&&wz===null){ui.afHint='Bitte mindestens Fläche, Tage oder Wartezeit eintragen.';render();return}
-  const vorher=sums(v).netto,st=S.settings,ch=[];
+  const vorher=sums(v).netto,st=S.settings,ch=[],pos0=JSON.stringify(v.pos);
   v.aufmass=Object.assign(v.aufmass||{},{m2:m2??'',tage:tage??'',wartezeit:wz??'',stunden:std??'',bem:gval('af-bem'),datum:today()});
-  v.pos.forEach(p=>{if(m2!==null&&p.einheit==='m²'){ch.push(p.text+': '+fmtN(p.menge)+' → '+fmtN(m2)+' m²');p.menge=m2}if(tage!==null&&p.einheit==='Tag'){ch.push(p.text+': '+fmtN(p.menge)+' → '+fmtN(tage)+' Tage');p.menge=tage}});
+  v.pos.forEach(p=>{if(m2!==null&&p.einheit==='m²'&&p.menge!==m2){ch.push(p.text+': '+fmtN(p.menge)+' → '+fmtN(m2)+' m²');p.menge=m2}if(tage!==null&&p.einheit==='Tag'&&p.menge!==tage){ch.push(p.text+': '+fmtN(p.menge)+' → '+fmtN(tage)+' Tage');p.menge=tage}});
   if(wz!==null){let w=v.pos.find(p=>/wartezeit/i.test(p.text));if(!w){w={text:'Wartezeit (nicht von uns zu vertreten)',menge:0,einheit:'Std',preis:+st.wartezeit||299};v.pos.push(w)}ch.push('Wartezeit: '+fmtN(wz)+' Std × '+eur(w.preis));w.menge=wz;w.text='Wartezeit (nicht von uns zu vertreten)'}
   v.pos=v.pos.filter(p=>!(p.menge===0&&/wartezeit/i.test(p.text)));
   const nach=sums(v).netto;v.aufmassRE=(ch.length?ch.join('; ')+'. ':'')+'Netto vorher '+eur(vorher)+', jetzt '+eur(nach)+(std!==null?'. Arbeitsstunden laut Zettel: '+fmtN(std)+' (nur Info)':'')+'.';
+  if(JSON.stringify(v.pos)===pos0){ui.afHint='Schon übernommen, die Rechnung stimmt mit dem Aufmaß überein.';save();render();return}
   addLog(v,'Aufmaß übernommen: '+v.aufmassRE);ui.afHint='';save();render()}
 function payPanel(v,s){
   const art=ui.payArt||'Überweisung',st=S.settings;
@@ -2123,11 +2130,11 @@ function rankWorkers(b){
   const inTeam=new Set(b.team.map(t=>t.mid));
   const needLead=b.skills.includes('Vorarbeiter')&&!b.team.some(t=>MA(t.mid).skills.includes('Vorarbeiter'));
   return S.mitarbeiter.filter(m=>!inTeam.has(m.id)).map(m=>{
-    const block=conflict(m,b.von,b.bis,b.id),dist=km(m.ort,b.ort);
+    const block=conflict(m,b.von,b.bis,b.id),dist=ORTE[m.ort]&&ORTE[b.ort]?km(m.ort,b.ort):null;
     const have=b.skills.filter(s=>m.skills.includes(s)),miss=b.skills.filter(s=>s!=='Vorarbeiter'&&!m.skills.includes(s));
     const lead=needLead&&m.skills.includes('Vorarbeiter'),load=einsatzTage(m);
-    const score=block?-999:50+have.length*15-miss.length*20-Math.round(dist/3)+(lead?25:0)-load*2;
-    const why=[];if(lead)why.push('Vorarbeiter fehlt noch im Team');if(have.length)why.push('kann '+have.join(', '));if(miss.length)why.push('fehlt: '+miss.join(', '));why.push('wohnt in '+m.ort);if(load)why.push(load+' Einsatztage im Plan');if(siIssues(m))why.push('Arbeitsschutz-Nachweis abgelaufen');
+    const score=block?-999:50+have.length*15-miss.length*20-Math.round((dist||0)/3)+(lead?25:0)-load*2;
+    const why=[];if(lead)why.push('Vorarbeiter fehlt noch im Team');if(have.length)why.push('kann '+have.join(', '));if(miss.length)why.push('fehlt: '+miss.join(', '));if(m.ort)why.push('wohnt in '+m.ort);if(load)why.push(load+' Einsatztage im Plan');if(siIssues(m))why.push('Arbeitsschutz-Nachweis abgelaufen');
     return {m,score,block,dist,why}}).sort((a,b)=>b.score-a.score);
 }
 function viewPlanung(){
@@ -2159,12 +2166,12 @@ function viewBaustelle(b){
   const v=b.vorgang?byId(b.vorgang):null,open=b.team.filter(x=>x.status==='entwurf').length;
   let need=Math.max(0,b.bedarf-b.team.length);
   const rk=rankWorkers(b).map(r=>{const rec=!r.block&&need>0&&(need--,true);
-    return `<li class="rk${r.block?' off':''}"><div class="rkb"><b>${esc(r.m.name)} ${rec?'<span class="pill s-ok">Empfohlen</span>':''}</b><span class="muted">${esc(r.block||r.why.join(' · '))}</span></div><span class="mono muted">${r.dist} km</span><button class="btn small" data-act="einplanen" data-mid="${r.m.id}" ${r.block?'disabled':''}>Einplanen</button></li>`}).join('');
+    return `<li class="rk${r.block?' off':''}"><div class="rkb"><b>${esc(r.m.name)} ${rec?'<span class="pill s-ok">Empfohlen</span>':''}</b><span class="muted">${esc(r.block||r.why.join(' · '))}</span></div><span class="mono muted">${r.dist==null?'':r.dist+' km'}</span><button class="btn small" data-act="einplanen" data-mid="${r.m.id}" ${r.block?'disabled':''}>Einplanen</button></li>`}).join('');
   const team=b.team.map((x,i)=>{const m=MA(x.mid);
     const ab=m.abw.find(z=>overlap(z.von,z.bis,b.von,b.bis));
     const th=x.msgs.map(g=>`<div class="bub ${g.von}">${esc(g.text)}${g.de?`<span class="hint" style="display:block;margin-top:4px">Übersetzung: ${esc(g.de)}</span>`:''}<time>${g.von==='ma'?esc(vorname(m.name)):'Büro'} · ${dfmt(g.t.slice(0,10))} ${esc(g.t.slice(11))}</time></div>`).join('');
     let ctl='';
-    if(x.status==='entwurf')ctl=`<div class="bub buero draft" id="draft-${m.id}">${esc(msgText(b,m))}</div><div class="inrow"><button class="btn small primary" data-act="sendOne" data-mid="${m.id}">Per ${esc(kanalOf(m))} senden</button><button class="btn small" data-act="copyMsg" data-mid="${m.id}">Text kopieren</button><button class="btn small ghost" data-act="entfernen" data-mid="${m.id}">Entfernen</button></div>`;
+    if(x.status==='entwurf')ctl=`<div class="bub buero draft" id="draft-${m.id}">${esc(msgText(b,m))}</div><div class="inrow"><button class="btn small primary" data-act="sendOne" data-mid="${m.id}">${maLink(m,'')?'Per '+esc(kanalOf(m))+' öffnen':'Als gesendet markieren'}</button><button class="btn small" data-act="copyMsg" data-mid="${m.id}">Text kopieren</button><button class="btn small ghost" data-act="entfernen" data-mid="${m.id}">Entfernen</button></div>`;
     else{
       if(x.status==='frage')ctl+=`<div class="inrow"><input id="rep-${m.id}" placeholder="Antwort an ${esc(vorname(m.name))}" aria-label="Antwort an ${esc(m.name)}"><button class="btn small primary" data-act="reply" data-mid="${m.id}">Antworten</button></div>`;
       if(x.status!=='bestaetigt')ctl+=`<div class="sim"><span class="label">Simulation: Handy von ${esc(vorname(m.name))}</span><button class="btn small" data-act="simOk" data-mid="${m.id}">OK senden</button><input id="ask-${m.id}" placeholder="Frage stellen …" aria-label="Frage von ${esc(m.name)}"><button class="btn small" data-act="simAsk" data-mid="${m.id}">Frage senden</button></div>`;
@@ -2181,13 +2188,13 @@ function viewBaustelle(b){
   <div class="vgrid">
     <div>
       <section class="panel"><h3>Einsatzdaten</h3><dl class="facts">
-        ${b.projekt&&PJ(b.projekt)?`<dt>Projekt-Ordner</dt><dd><button class="linkbtn" data-act="openProj" data-id="${b.projekt}">${esc(PJ(b.projekt).name)}</button></dd>`:''}<dt>Adresse</dt><dd>${esc(b.adresse)||'–'}</dd><dt>Entfernung</dt><dd>${km('Musterstadt',b.ort)} km ab Firma (${esc(b.ort)})</dd>
+        ${b.projekt&&PJ(b.projekt)?`<dt>Projekt-Ordner</dt><dd><button class="linkbtn" data-act="openProj" data-id="${b.projekt}">${esc(PJ(b.projekt).name)}</button></dd>`:''}<dt>Adresse</dt><dd>${esc(b.adresse)||'–'}</dd>${ORTE[b.ort]&&b.ort!=='Musterstadt'?`<dt>Entfernung</dt><dd>${km('Musterstadt',b.ort)} km ab Firma</dd>`:''}
         ${b.leistung?`<dt>Leistung</dt><dd>${esc(b.leistung)}</dd>`:''}<dt>Zeitraum</dt><dd>${dfmt(b.von)} – ${dfmt(b.bis)}</dd>${b.abfahrt?`<dt>Abfahrt</dt><dd>${dfmt(b.von)}, ${esc(b.abfahrt)} Uhr ab ${esc(b.abfahrtOrt||'Firmenhof')}</dd>`:''}<dt>Termin vor Ort</dt><dd>${esc(b.beginn)} Uhr · ${esc(b.treffpunkt)||'–'}</dd>${b.maschine?`<dt>Maschine</dt><dd>${esc(b.maschine)}</dd>`:''}${b.trupp&&TR(b.trupp)?`<dt>Trupp</dt><dd>${esc(TR(b.trupp).name)}, Leitung ${esc(MA(TR(b.trupp).leiter).name)}</dd>`:''}
         <dt>Fahrzeug</dt><dd>${esc(b.fahrzeug)||'–'}</dd><dt>Unterkunft</dt><dd>${esc(b.hotel)||'–'}</dd>
         <dt>Vor Ort</dt><dd>${esc(b.kontakt)||'–'}</dd><dt>Hinweise</dt><dd>${esc(b.hinweise)||'–'}</dd>
         <dt>Benötigt</dt><dd>${b.skills.map(s=>`<span class="chip">${esc(s)}</span>`).join(' ')||'–'}</dd>
         ${v?`<dt>Vorgang</dt><dd><button class="linkbtn" data-act="open" data-id="${v.id}">${v.id} · ${esc(kName(v.kunde))}</button></dd>`:''}</dl></section>
-      <section class="panel"><div class="panelhead"><h3>Team und Nachrichten</h3><div class="inrow">${truppBtns(b)}${open?`<button class="btn small primary" data-act="sendAll">An alle senden (${open})</button>`:''}</div></div>
+      <section class="panel"><div class="panelhead"><h3>Team und Nachrichten</h3><div class="inrow">${truppBtns(b)}${open?`<button class="btn small" data-act="sendAll" title="Markiert alle Entwürfe als gesendet. Verschicken musst du sie selbst, einzeln per Knopf am Mitarbeiter.">Alle als gesendet markieren (${open})</button>`:''}</div></div>
         ${team||'<p class="muted" style="margin:0">Noch niemand eingeplant. Wähle aus den Vorschlägen.</p>'}</section>
     </div>
     <div>
@@ -2583,7 +2590,7 @@ function act(a,b,e){
       save();openV(nid);return}
     /* Freigaben */
     case 'gotoOut':ui.outFocus=id;go('freigaben');{const el=document.getElementById('out-'+id);if(el)el.scrollIntoView()}return;
-    case 'outOk':{const o=S.outbox.find(z=>z.id===id);approveOut(o,document.getElementById('ot-'+id).value);save();render();return}
+    case 'outOk':{const o=S.outbox.find(z=>z.id===id);approveOut(o,document.getElementById('ot-'+id).value);save();render();if(isMail(o.an))openMail(o.an,o.betreff,o.text);return}
     case 'outNo':{const o=S.outbox.find(z=>z.id===id);o.status='verworfen';o.gesendet=stamp();const w=o.vid?byId(o.vid):null;if(w&&o.typ==='Rechnung')w.reEntwurf=false;if(w)addLog(w,o.typ+'-Entwurf verworfen');save();render();return}
     /* Vorgang */
     case 'vRueck':createOut(v,'Rückfrage',{von:'Büro'});save();render();return;
@@ -2643,7 +2650,7 @@ function act(a,b,e){
     case 'openBs':ui.bs=id;go('baustelle');return;
     case 'einplanen':BS(ui.bs).team.push({mid:b.dataset.mid,status:'entwurf',msgs:[]});save();render();return;
     case 'entfernen':{const s=BS(ui.bs);s.team=s.team.filter(x=>x.mid!==b.dataset.mid);save();render();return}
-    case 'sendOne':case 'sendAll':{const s=BS(ui.bs);s.team.filter(x=>x.status==='entwurf'&&(a==='sendAll'||x.mid===b.dataset.mid)).forEach(x=>{x.msgs.push({von:'buero',t:stamp(),text:msgText(s,MA(x.mid))});x.status='gesendet'});save();render();return}
+    case 'sendOne':case 'sendAll':{const s=BS(ui.bs);let href='';s.team.filter(x=>x.status==='entwurf'&&(a==='sendAll'||x.mid===b.dataset.mid)).forEach(x=>{const m=MA(x.mid),text=msgText(s,m);x.msgs.push({von:'buero',t:stamp(),text});x.status='gesendet';if(a==='sendOne')href=maLink(m,text)});save();render();if(href)openLink(href);return}
     case 'simOk':teamMsg(BS(ui.bs),b.dataset.mid,'ma','OK, passt.','bestaetigt');save();render();return;
     case 'simAsk':case 'reply':{const inp=document.getElementById((a==='reply'?'rep-':'ask-')+b.dataset.mid),q=inp.value.trim();if(!q){inp.focus();return}
       teamMsg(BS(ui.bs),b.dataset.mid,a==='reply'?'buero':'ma',q,a==='reply'?'gesendet':'frage');save();render();return}
