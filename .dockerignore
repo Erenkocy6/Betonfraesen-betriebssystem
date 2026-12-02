@@ -1,0 +1,12 @@
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+backups
+docs
+node_modules
+server/node_modules
+*.md
+start.ps1

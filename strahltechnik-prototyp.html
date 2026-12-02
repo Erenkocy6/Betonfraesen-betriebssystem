@@ -436,6 +436,7 @@ const TENANTS=[
 let FIRMA=TENANTS.find(t=>t.id==='hk')||TENANTS[0];
 try{const t=localStorage.getItem('betonfraesen-mandant');const f=TENANTS.find(x=>x.id===t);if(f)FIRMA=f}catch(e){}
 const keyOf=()=>'betonfraesen-v9-'+FIRMA.id;
+const SRV={on:false,user:'',rolle:'',ver:{},timer:null,busy:false,again:false,status:''};
 const YEAR=new Date().getFullYear();
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -647,7 +648,7 @@ function seedAfter(){
 /* ---------- Speicher ---------- */
 let S=null;
 function load(){try{const r=localStorage.getItem(keyOf());return r?JSON.parse(r):null}catch(e){return null}}
-function save(){try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}srvQueue()}
 function emptyState(){return {settings:Object.assign({},DEF_SET),counter:{V:0,AN:0,AU:0,LS:0,RE:0},vorgaenge:[],mails:[],outbox:[],lager:{artikel:[],bew:[],kundenware:[]},kilog:[],kunden:[],eing:[],backup:{cloud:'',lokal:''},mitarbeiter:[],baustellen:[],belege:[],trupps:[],aufgaben:[],docs:[],wchat:{},wpend:{},users:seedUsers(),fahrzeuge:[],hotels:[],rapporte:[],leads:[],pruef:{},steuerfragen:[],tacho:[],projekte:[]}}
 function migrate(){S.settings=Object.assign({},DEF_SET,S.settings||{});S.users=S.users||seedUsers();if(FIRMA.id==='hk'&&!S.users.some(u=>u.id==='uF'))S.users.unshift({id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'});
   ['termine','reklamationen','bestellungen','ausschreibungen','posts'].forEach(k=>{S[k]=S[k]||[]});if(!S.textbausteine)S.textbausteine=DEF_BAUSTEINE.slice()}
@@ -2722,7 +2723,7 @@ function payNow(v){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;act(b.dataset.act,b,e)});
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='tenant'){save();FIRMA=TENANTS.find(x=>x.id===t.value)||TENANTS[0];try{localStorage.setItem('betonfraesen-mandant',FIRMA.id)}catch(err){}init(false);ui.view='uebersicht';ui.id=null;ui.bs=null;ui.mail=null;render();return}
+  if(t.id==='tenant'){save();FIRMA=TENANTS.find(x=>x.id===t.value)||TENANTS[0];try{localStorage.setItem('betonfraesen-mandant',FIRMA.id)}catch(err){}init(false);ui.view='uebersicht';ui.id=null;ui.bs=null;ui.mail=null;render();if(SRV.on&&SRV.user)srvPull();return}
   if(t.name==='typ'){syncFirma();return}
   if(t.dataset.bfz){const b=BS(t.dataset.bfz);b.fahrzeuge=b.fahrzeuge||[];if(t.checked){if(!b.fahrzeuge.includes(t.dataset.f))b.fahrzeuge.push(t.dataset.f)}else b.fahrzeuge=b.fahrzeuge.filter(x=>x!==t.dataset.f);b.freigabe=null;save();render();return}
   if(t.dataset.fzh){const f=S.fahrzeuge.find(x=>x.id===t.dataset.fzh);if(f){f.stunden=+t.value||0;save();render()}return}
@@ -2871,6 +2872,38 @@ function fromHash(){const h=location.hash.replace('#','');if(['kundenseite','bue
 window.addEventListener('hashchange',()=>{fromHash();render()});
 document.addEventListener('keydown',e=>{if(e.target.id==='chat-in'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const f=document.getElementById('chatform');if(f)f.requestSubmit()}});
 init(false);fromHash();render();
+/* ---------- Server-Modus: läuft das Programm auf dem eigenen Server (Docker), werden die Daten dort gespeichert ---------- */
+function srvBadge(){let el=document.getElementById('srvbadge');if(!SRV.on){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='srvbadge';el.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 14px;font-size:.8rem;display:flex;gap:8px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.08)';document.body.appendChild(el)}
+  el.innerHTML=`<span style="color:${/Fehler|offline|Konflikt/.test(SRV.status)?'var(--crit)':'var(--ok)'}">●</span><span>${esc(SRV.user||'nicht angemeldet')} · ${esc(SRV.status||'Server')}</span>${SRV.user?'<button class="btn small" id="srv-out" type="button">Abmelden</button>':''}`;
+  const b=document.getElementById('srv-out');if(b)b.onclick=srvLogout}
+function srvLogin(msg){let ov=document.getElementById('srvlogin');if(!ov){ov=document.createElement('div');ov.id='srvlogin';ov.style.cssText='position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px';document.body.appendChild(ov)}
+  ov.innerHTML=`<form id="srv-form" class="panel" style="width:min(380px,100%);display:flex;flex-direction:column;gap:12px" novalidate><h2 style="margin:0">Anmelden</h2><p class="muted" style="margin:0">${esc(FIRMA.name)}</p>
+    <div class="field"><label for="srv-n">Name</label><input id="srv-n" autocomplete="username" required></div>
+    <div class="field"><label for="srv-p">Passwort</label><input id="srv-p" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary" type="submit">Anmelden</button><span class="err" role="alert" id="srv-e">${esc(msg||'')}</span></form>`;
+  document.getElementById('srv-n').focus();
+  document.getElementById('srv-form').onsubmit=async ev=>{ev.preventDefault();ev.stopPropagation();const e=document.getElementById('srv-e');e.textContent='';
+    try{const r=await fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({name:gval('srv-n'),pass:document.getElementById('srv-p').value})});const j=await r.json().catch(()=>({}));
+      if(!r.ok){e.textContent=j.error||'Anmeldung fehlgeschlagen.';return}SRV.user=j.user;SRV.rolle=j.rolle;ov.remove();await srvPull()}catch(err){e.textContent='Server nicht erreichbar.'}}}
+async function srvLogout(){try{await fetch('api/logout',{method:'POST',credentials:'same-origin'})}catch(e){}SRV.user='';try{localStorage.removeItem(keyOf())}catch(e){}S=emptyState();migrate();render();srvBadge();srvLogin('Abgemeldet.')}
+async function srvPull(){SRV.status='lädt …';srvBadge();
+  try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{credentials:'same-origin'});if(r.status===401){SRV.user='';srvBadge();srvLogin('Sitzung abgelaufen. Bitte neu anmelden.');return}
+    const j=await r.json();SRV.ver[FIRMA.id]=j.version||0;
+    if(j.data){S=j.data;migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
+    render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
+async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();
+  try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:S,version:SRV.ver[FIRMA.id]||0})});const j=await r.json().catch(()=>({}));
+    if(r.status===401){SRV.user='';srvLogin('Sitzung abgelaufen. Bitte neu anmelden. Deine letzte Änderung ist lokal gespeichert.')}
+    else if(r.status===409){S=j.data||S;migrate();SRV.ver[FIRMA.id]=j.version||0;try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='Konflikt: ein Kollege hat gleichzeitig gespeichert, neu geladen';render()}
+    else if(!r.ok){SRV.status='Fehler: '+(j.error||r.status)}
+    else{SRV.ver[FIRMA.id]=j.version;SRV.status='gespeichert '+new Date().toTimeString().slice(0,5)}}
+  catch(e){SRV.status='offline, speichert lokal'}
+  SRV.busy=false;srvBadge();if(SRV.again){SRV.again=false;srvQueue()}}
+function srvQueue(){if(!SRV.on||!SRV.user)return;clearTimeout(SRV.timer);SRV.timer=setTimeout(srvPush,1200)}
+(async()=>{if(!/^https?:$/.test(location.protocol))return;try{const r=await fetch('api/health',{credentials:'same-origin'});if(!r.ok)return;const j=await r.json();if(!j||j.app!=='ard-betriebssystem')return;
+  SRV.on=true;if(j.user){SRV.user=j.user;SRV.rolle=j.rolle;await srvPull()}else{srvBadge();srvLogin()}}catch(e){}})();
+window.addEventListener('online',()=>{if(SRV.on&&SRV.user)srvPush()});
 (async()=>{if(!(window.claude&&typeof window.claude.use==='function'))return;
   const [s,dl,dc]=await Promise.all([window.claude.use('sample').catch(()=>null),window.claude.use('downloads').catch(()=>null),window.claude.use('dictation').catch(()=>null)]);
   DL=dl;AI.s=s;DICT=dc;setupDict();if(DICT&&!AI.s)render();if(AI.s)AI.lim=await AI.s.limits().catch(()=>null);if(AI.s)render()})();

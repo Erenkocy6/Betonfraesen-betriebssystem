@@ -1,0 +1,82 @@
+# ARD Betriebssystem – alles zusammen starten:
+#   docker compose up -d --build
+# Mit HTTPS (eigene Domain, Zertifikat automatisch):
+#   docker compose --profile https up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ard}
+      POSTGRES_USER: ${POSTGRES_USER:-ard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-ard}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ard}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET in .env setzen}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TENANTS: ${TENANTS:-hk,bf}
+    ports:
+      # Nur auf diesem Rechner erreichbar. Für das Büro-Netz "0.0.0.0:3000:3000" eintragen,
+      # für das Internet das Profil "https" (Caddy) benutzen.
+      - "${APP_BIND:-127.0.0.1}:3000:3000"
+
+  # Tägliche Datenbank-Sicherung nach ./backups, 30 Tage aufbewahrt
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-ard}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-ard}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/ard-$$(date +%Y-%m-%d_%H%M).sql.gz
+          pg_dump --no-owner | gzip > "$$f" && echo "Sicherung: $$f"
+          find /backups -name 'ard-*.sql.gz' -mtime +30 -delete
+          sleep 86400
+        done
+
+  # HTTPS mit automatischem Zertifikat (Let's Encrypt). Nur mit: --profile https
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-app.ard-kugelstrahltechnik.de}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
