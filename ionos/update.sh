@@ -9,5 +9,5 @@ cd "$(dirname "$0")"
 ZIEL="$IONOS_SFTP:betonfraesen-app/"
 ./build.sh >/dev/null
 rm -f dist/setup.php dist/lib/setup_key.php SETUP-SCHLUESSEL.txt
-scp -4 -r dist/index.html dist/einladung.html dist/api.php dist/einladung.php dist/.htaccess dist/lib dist/vendor "$ZIEL"
+scp -4 -r dist/index.html dist/einladung.html dist/api.php dist/einladung.php dist/.htaccess dist/lib dist/vendor $( [ -d dist/neu ] && echo dist/neu ) "$ZIEL"
 echo "UPDATE FERTIG"

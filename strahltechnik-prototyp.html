@@ -1771,7 +1771,7 @@ function renderPortal(){
       const btn=([k,t,c])=>`<button data-act="nav" data-v="${k}" aria-current="${cur(k)}">${t}${c?`<span class="count">${c}</span>`:''}</button>`;
       const grp=NAV_GROUPS.map(([g,ks])=>{const its=ks.filter(k=>byK[k]&&allowed(k));return its.length?`<div class="navgrp" role="group" aria-label="${esc(g)}"><span class="navh">${esc(g)}</span>${its.map(k=>btn(byK[k])).join('')}</div>`:''}).join('');
       return `<button class="navtoggle" type="button" data-act="tog" data-v="navOpen" aria-expanded="${!!ui.navOpen}"><span>☰ Menü</span><b>${esc(curT)}</b></button><div class="navlist${ui.navOpen?' open':''}">${grp}</div>`})()}
-    <hr><p class="note">${SRV.on?'Gespeichert auf dem Server, für alle Kollegen gleich.':'Alle Daten bleiben nur in diesem Browser.'}</p></nav>`;
+    <hr>${SRV.on?`<p class="note"><a href="neu/${ui.view==='vorgang'&&ui.id?'#/vorgang/'+encodeURIComponent(ui.id):['uebersicht','vorgaenge','kunden','mitarbeiter','belege','einstellungen'].includes(ui.view)?'#/'+ui.view:''}">✨ Neue Oberfläche ausprobieren</a></p>`:''}<p class="note">${SRV.on?'Gespeichert auf dem Server, für alle Kollegen gleich.':'Alle Daten bleiben nur in diesem Browser.'}</p></nav>`;
   const V={uebersicht:viewOverview,assistent:viewAssistent,post:viewPost,freigaben:viewFreigaben,vorgaenge:viewList,vorgang:()=>viewVorgang(byId(ui.id)),planung:viewPlanung,baustelle:()=>viewBaustelle(BS(ui.bs)),neuerEinsatz:viewNeuerEinsatz,belege:viewBelege,lager:viewLager,buchhaltung:viewBuchhaltung,mitarbeiter:viewMitarbeiter,kunden:viewKunden,sicherung:viewSicherung,ordner:viewOrdner,maschinen:viewMaschinen,vertrieb:viewVertrieb,hotels:viewHotels,fuhrpark:viewFuhrpark,werkstatt:viewWerkstatt,sicherheit:viewSicherheit,einkauf:viewEinkauf,ausschreibungen:viewAusschreibungen,instagram:viewInstagram,einstellungen:viewSettings};
   return `<div class="wrap"><div class="portal">${side}<div class="main">${(V[ui.view]||viewOverview)()}</div></div></div>`;
 }
@@ -3212,7 +3212,11 @@ document.addEventListener('submit',e=>{
   addKi('Formular-Anfrage von '+(form.firma||form.name)+' ausgewertet');
   save();ui.submitted=id;ui.fotos=[];render();document.getElementById('app').scrollIntoView();
 });
-function fromHash(){const h=location.hash.replace('#','');if(['kundenseite','buero','app'].includes(h))ui.mode=h}
+// #buero/<ansicht>/<id>: Sprung aus der neuen Oberfläche (/neu/) direkt in eine Ansicht oder einen Vorgang
+function fromHash(){const p=location.hash.replace(/^#\/?/,'').split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}),h=p[0];if(!['kundenseite','buero','app'].includes(h))return;ui.mode=h;
+  if(h!=='buero'||!p[1])return;const v=p[1],id=p[2]||'';
+  if((v==='vorgang'||v==='vorgaenge')&&id&&(S.vorgaenge||[]).some(x=>x.id===id)){ui.view='vorgang';ui.id=id;return}
+  if(NAV_GROUPS.some(g=>g[1].includes(v)))ui.view=v}
 window.addEventListener('hashchange',()=>{fromHash();render()});
 document.addEventListener('keydown',e=>{if(e.target.id==='chat-in'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const f=document.getElementById('chatform');if(f)f.requestSubmit()}});
 init(false);fromHash();render();
@@ -3238,7 +3242,7 @@ async function srvPull(){SRV.status='lädt …';srvBadge();
   try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{credentials:'same-origin'});if(r.status===401){SRV.user='';srvBadge();srvLogin('Sitzung abgelaufen. Bitte neu anmelden.');return}
     const j=await r.json();SRV.ver[FIRMA.id]=j.version||0;
     if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=srvFill(j.data);migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
-    render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
+    if(!SRV.hashOk){SRV.hashOk=true;fromHash()}render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
 async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();const fid=FIRMA.id,sent=JSON.stringify(S);
   try{const r=await fetch('api/state/'+encodeURIComponent(fid),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:JSON.parse(sent),version:SRV.ver[fid]||0})});const j=await r.json().catch(()=>({}));
     if(r.status===401){SRV.user='';srvLogin('Sitzung abgelaufen. Bitte neu anmelden. Deine letzte Änderung ist lokal gespeichert.')}
