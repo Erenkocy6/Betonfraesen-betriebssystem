@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   aktiv       BOOLEAN NOT NULL DEFAULT TRUE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Verknüpfung eines Zugangs mit einem Mitarbeiter im Programm (Rolle „Mitarbeiter“: sieht nur die Mitarbeiter-App)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mitarbeiter_id TEXT;
 
 -- Aktueller Stand je Mandant (Firma). Das Programm speichert seinen kompletten Stand als JSON.
 CREATE TABLE IF NOT EXISTS app_state (
