@@ -1,0 +1,5 @@
+dist/
+SETUP-SCHLUESSEL.txt
+lib/config.php
+lib/setup_key.php
+.sftp-ziel

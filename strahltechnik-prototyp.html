@@ -501,8 +501,13 @@ function stamp(){const d=new Date();return today()+' '+String(d.getHours()).padS
 /* ---------- Stammdaten ---------- */
 const ORTE={'Musterstadt':[50.80,8.93],'Beispielstadt':[50.58,8.67],'Beispielfeld':[50.97,9.10],'Beispielhausen':[50.75,9.05],'Beispieldorf':[50.85,8.75],'Neuweiler':[51.10,8.60],'Talheim':[50.65,9.25],'Bergen':[50.90,9.30],'Frankfurt':[50.11,8.68]};
 const SKILLS=['Fräsen','Strahlen','Beschichten','Vorarbeiter','Führerschein CE','Hubarbeitsbühne','Helfer'];
-const KAT=['Diesel','Hotel','Baumarkt','Material','Verpflegung','Sonstiges'];
-const KONTO={Diesel:'4530',Hotel:'4666',Baumarkt:'3400',Material:'3400',Verpflegung:'4900',Sonstiges:'4900'};
+const KAT=['Diesel','Hotel','Restaurant','Verpflegung','Baumarkt','Material','Werkzeug','Parken & Maut','Bahn & Flug','Büro','Sonstiges'];
+// SKR03-Vorschläge, mit der Steuerberatung abstimmen. Restaurant = Bewirtung (§ 4 Abs. 5 Nr. 2 EStG: 70 % abziehbar, Anlass und Teilnehmer nötig)
+const KONTO={Diesel:'4530',Hotel:'4666',Restaurant:'4650',Verpflegung:'4900',Baumarkt:'3400',Material:'3400',Werkzeug:'4985','Parken & Maut':'4530','Bahn & Flug':'4663','Büro':'4930',Sonstiges:'4900'};
+const bfDef=()=>({kat:'alle',mid:'',von:'',bis:'',q:''});
+function bfList(list,ff){const f=Object.assign(bfDef(),ff||ui.bf||{}),q=f.q.trim().toLowerCase();
+  return list.filter(x=>(f.kat==='alle'||x.kat===f.kat)&&(!f.mid||x.mid===f.mid)&&(!f.von||x.datum>=f.von)&&(!f.bis||x.datum<=f.bis)&&(!q||[x.haendler,x.text,x.kat,ordnerName(x.baustelle)].join(' ').toLowerCase().includes(q)))}
+const bewirtungOffen=x=>x.kat==='Restaurant'&&!(x.text||'').trim();
 const EINHEITEN=['Stk','pauschal','m²','Tag','Std','kg'];
 const BAUSEITS={strom:'Stromanschluss 400 V / 63 A (CEE) in max. 50 m Entfernung',wasser:'Wasseranschluss für die Reinigung',container:'Stellfläche für Container und LKW (ca. 12 × 3 m)',zufahrt:'Zufahrt für LKW 7,5 t, Durchfahrtshöhe mind. 2,20 m',raeumung:'Flächen geräumt und besenrein',absperrung:'Absperrung und Verkehrssicherung',sanitaer:'Nutzung von Sanitäranlagen',entsorgung:'Entsorgung des Strahlguts durch den Auftraggeber'};
 const DEF_SET={fbNr:'',fbGueltig:'',dsbName:'',dsbKontakt:'',aufsicht:'Der Hessische Beauftragte für Datenschutz und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden, www.datenschutz.hessen.de',barSchwelle:3000,barLimit:10000,format:'XRechnung',mwst:19,zahlungsziel:14,preisBeton:6.20,preisStahl:14.50,zuschlagBeschichtung:2.40,entsorgung:0.85,einrichtung:650,aggregat:180,container:390,autoBuchen:true,stundensatz:42,preisFraesen:4.5,wartezeit:299,einsatztag:0};
@@ -2510,15 +2515,29 @@ function viewBelege(){
     <div><button class="btn small primary" data-act="zuordnen" data-id="${x.id}">Zuordnen</button></div></div></article>`}).join('');
   const sel=ui.ordner;
   const folders=[['alle','Alle Belege'],...ordner()].map(([id,n])=>{const l=id==='alle'?zu:zu.filter(x=>x.baustelle===id);return `<button class="folder" data-act="ordner" data-v="${id}" aria-pressed="${sel===id}"><span class="fi" aria-hidden="true"></span><b>${esc(n)}</b><span class="muted">${l.length} ${l.length===1?'Beleg':'Belege'} · ${eur(l.reduce((a,x)=>a+x.betrag,0))}</span></button>`}).join('');
-  const list=(sel==='alle'?zu:zu.filter(x=>x.baustelle===sel)).slice().sort((a,b)=>a.datum<b.datum?1:-1);
+  const imOrdner=sel==='alle'?zu:zu.filter(x=>x.baustelle===sel),f=Object.assign(bfDef(),ui.bf||{});
+  const list=bfList(imOrdner).sort((a,b)=>a.datum<b.datum?1:-1);
+  const ohneKat=bfList(imOrdner,Object.assign({},f,{kat:'alle'}));
+  const chips=['alle',...KAT].map(k=>{const l=k==='alle'?ohneKat:ohneKat.filter(x=>x.kat===k);if(k!=='alle'&&!l.length&&f.kat!==k)return '';return `<button class="btn small ${f.kat===k?'primary':''}" data-act="bfKat" data-v="${esc(k)}" aria-pressed="${f.kat===k}">${k==='alle'?'Alle':esc(k)} <span class="muted">${l.length}</span></button>`}).join('');
+  const maOpts=`<option value="">Alle Mitarbeiter</option>`+S.mitarbeiter.map(m=>`<option value="${esc(m.id)}" ${f.mid===m.id?'selected':''}>${esc(m.name)}</option>`).join('');
+  const aktiv=f.kat!=='alle'||f.mid||f.von||f.bis||f.q;
+  const bew=list.filter(bewirtungOffen).length;
+  const filterbar=`<div class="bfilter" style="margin-top:16px"><div style="display:flex;flex-wrap:wrap;gap:6px" role="group" aria-label="Nach Kategorie filtern">${chips}</div>
+    <div class="fgrid tight" style="margin-top:10px"><div class="field"><label for="bf-mid">Mitarbeiter</label><select id="bf-mid" data-bf="mid">${maOpts}</select></div>
+    <div class="field"><label for="bf-von">Von</label><input type="date" id="bf-von" data-bf="von" value="${esc(f.von)}"></div>
+    <div class="field"><label for="bf-bis">Bis</label><input type="date" id="bf-bis" data-bf="bis" value="${esc(f.bis)}"></div>
+    <div class="field"><label for="bf-q">Suche</label><input id="bf-q" data-bf="q" value="${esc(f.q)}" placeholder="Händler, Notiz, Baustelle"></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button class="btn small" data-act="bfZeit" data-v="monat">Dieser Monat</button><button class="btn small" data-act="bfZeit" data-v="vormonat">Letzter Monat</button><button class="btn small" data-act="bfZeit" data-v="jahr">Dieses Jahr</button>${aktiv?'<button class="btn small" data-act="bfReset">Filter zurücksetzen</button>':''}<button class="btn small" data-act="bfCsv" ${list.length?'':'disabled'}>Liste als CSV speichern (${list.length})</button></div>
+    ${bew?`<p class="err" style="font-weight:500;margin:10px 0 0">${bew} Restaurant-${bew===1?'Beleg braucht':'Belege brauchen'} noch Anlass und Teilnehmer (Bewirtungsbeleg, sonst nicht absetzbar). Unten in der Spalte „Notiz“ eintragen.</p>`:''}</div>`;
   const form=ui.belegForm?`<form class="panel" id="belegform" novalidate><h3>Beleg hochladen</h3><div class="fgrid">${belegFormFields('bl')}</div><div class="formfoot" style="margin-top:14px"><button class="btn primary" type="submit">In den Eingang legen</button><span class="err" id="bl-err" role="alert"></span></div></form>`:'';
   return `<div class="pagehead"><h2>Belege</h2><button class="btn ${ui.belegForm?'':'primary'}" data-act="belegForm">${ui.belegForm?'Abbrechen':'+ Beleg hochladen'}</button></div>
   ${form}
   <div class="notice"><b>So kommen Belege rein</b>Mitarbeiter fotografieren Tankquittung, Hotelrechnung oder Baumarktbon in der App oder schicken das Foto per WhatsApp. Die KI liest Händler, Datum und Betrag vom Foto und bucht den Beleg selbst auf die Baustelle, auf der der Mitarbeiter an dem Tag war. Oben landet nur, was sie nicht sicher lesen konnte.</div>
   <section><div class="panelhead"><h3>Braucht deine Hilfe (${ein.length})</h3></div>${ein.length?`<div class="receipts">${cards}</div>`:'<p class="muted">Nichts offen. Alle Belege wurden automatisch gebucht.</p>'}</section>
   <section class="panel"><h3>Ordner</h3><div class="folders">${folders}</div>
-    <div class="tablebox" style="margin-top:16px"><table><thead><tr><th>Beleg</th><th>Datum</th><th>Händler</th><th>Kategorie</th><th>Mitarbeiter</th><th>Ordner</th><th class="num">Betrag</th></tr></thead>
-    <tbody>${list.map(x=>`<tr><td><img class="tthumb" src="${receiptImg(x)}" alt="Beleg ${esc(x.haendler)}"></td><td class="mono">${dfmt(x.datum)}</td><td>${esc(x.haendler)}${x.auto?' <span class="chip">automatisch</span>':''}</td><td>${esc(x.kat)}</td><td>${esc(MA(x.mid).name)}</td><td>${esc(ordnerName(x.baustelle))}</td><td class="num">${eur(x.betrag)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Keine Belege in diesem Ordner.</td></tr>'}</tbody></table></div>
+    ${filterbar}
+    <div class="tablebox" style="margin-top:12px"><table><thead><tr><th>Beleg</th><th>Datum</th><th>Händler</th><th>Kategorie</th><th>Mitarbeiter</th><th>Ordner</th><th>Notiz</th><th class="num">Betrag</th></tr></thead>
+    <tbody>${list.map(x=>`<tr><td><img class="tthumb" src="${receiptImg(x)}" alt="Beleg ${esc(x.haendler)}"></td><td class="mono">${dfmt(x.datum)}</td><td>${esc(x.haendler)}${x.auto?' <span class="chip">automatisch</span>':''}</td><td><select aria-label="Kategorie ${esc(x.haendler)}" data-belkat="${x.id}">${KAT.map(k=>`<option ${k===x.kat?'selected':''}>${k}</option>`).join('')}</select></td><td>${esc(MA(x.mid).name)}</td><td>${esc(ordnerName(x.baustelle))}</td><td><input aria-label="Notiz ${esc(x.haendler)}" data-belnotiz="${x.id}" value="${esc(x.text||'')}" placeholder="${x.kat==='Restaurant'?'Anlass, Teilnehmer':''}" style="min-width:150px${bewirtungOffen(x)?';border-color:#c0392b':''}"></td><td class="num">${eur(x.betrag)}</td></tr>`).join('')||`<tr><td colspan="8" class="muted">${aktiv?'Keine Belege für diesen Filter.':'Keine Belege in diesem Ordner.'}</td></tr>`}</tbody></table></div>
     ${list.length?katSum(list):''}</section>`;
 }
 
@@ -2896,6 +2915,17 @@ function act(a,b,e){
     /* Belege */
     case 'zuordnen':{const x=S.belege.find(z=>z.id===id);{const bb=document.getElementById('bb-'+x.id);if(bb&&bb.value)x.betrag=Math.round((parseFloat(bb.value.replace(/\./g,'').replace(',','.'))||0)*100)/100}x.kat=document.getElementById('bk-'+x.id).value;x.baustelle=document.getElementById('bo-'+x.id).value;x.status='zugeordnet';save();render();return}
     case 'ordner':ui.ordner=val;render();return;
+    case 'bfKat':ui.bf=Object.assign(bfDef(),ui.bf||{},{kat:val});render();return;
+    case 'bfReset':ui.bf=bfDef();render();return;
+    case 'bfZeit':{const d=new Date(),y=d.getFullYear(),m=d.getMonth(),iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+      const r=val==='monat'?[new Date(y,m,1),new Date(y,m+1,0)]:val==='vormonat'?[new Date(y,m-1,1),new Date(y,m,0)]:[new Date(y,0,1),new Date(y,11,31)];
+      ui.bf=Object.assign(bfDef(),ui.bf||{},{von:iso(r[0]),bis:iso(r[1])});render();return}
+    case 'bfCsv':{const zu=S.belege.filter(x=>x.status==='zugeordnet'),l=bfList(ui.ordner&&ui.ordner!=='alle'?zu.filter(x=>x.baustelle===ui.ordner):zu).sort((a,b)=>a.datum<b.datum?-1:1);
+      const c=v=>{v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+      const rows=[['Datum','Beleg','Händler','Kategorie','Konto','Mitarbeiter','Ordner','Notiz','Betrag brutto']].concat(l.map(x=>[dfmt(x.datum),x.id,x.haendler,x.kat,KONTO[x.kat]||'4900',MA(x.mid).name,ordnerName(x.baustelle),x.text||'',f2(x.betrag).replace('.',',')]));
+      rows.push(['','','','','','','','Summe',f2(l.reduce((a,x)=>a+x.betrag,0)).replace('.',',')]);
+      const f=Object.assign(bfDef(),ui.bf||{});
+      saveFile('Belege'+(f.kat!=='alle'?'-'+f.kat.replace(/[^\wäöüÄÖÜß]+/g,'-'):'')+(f.von?'-'+f.von:'')+(f.bis?'_'+f.bis:'')+'.csv',new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})).then(()=>render());return}
     case 'belegForm':ui.belegForm=!ui.belegForm;ui.belegImg=null;render();return;
     case 'abwForm':ui.abwForm=!ui.abwForm;render();return;
     /* Lager */
@@ -3020,6 +3050,9 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='tenant'){if(!AKTIV.includes(t.value))return;save();FIRMA=baseOf(t.value);try{localStorage.setItem('betonfraesen-mandant',FIRMA.id)}catch(err){}init(false);ui.view='uebersicht';ui.id=null;ui.bs=null;ui.mail=null;render();if(SRV.on&&SRV.user)srvPull();return}
   if(t.name==='typ'){syncFirma();return}
+  if(t.dataset.bf){ui.bf=Object.assign(bfDef(),ui.bf||{},{[t.dataset.bf]:t.value});render();const n=document.getElementById(t.id);if(n&&t.dataset.bf==='q'){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
+  if(t.dataset.belnotiz){const x=S.belege.find(z=>z.id===t.dataset.belnotiz);if(x){x.text=t.value.trim().slice(0,200);save();render()}return}
+  if(t.dataset.belkat){const x=S.belege.find(z=>z.id===t.dataset.belkat);if(x&&KAT.includes(t.value)){x.kat=t.value;save();render()}return}
   if(t.dataset.bfz){const b=BS(t.dataset.bfz);b.fahrzeuge=b.fahrzeuge||[];if(t.checked){if(!b.fahrzeuge.includes(t.dataset.f))b.fahrzeuge.push(t.dataset.f)}else b.fahrzeuge=b.fahrzeuge.filter(x=>x!==t.dataset.f);b.freigabe=null;save();render();return}
   if(t.dataset.fzh){const f=S.fahrzeuge.find(x=>x.id===t.dataset.fzh);if(f){f.stunden=+t.value||0;save();render()}return}
   if(t.dataset.pname){const p=PJ(t.dataset.pname);if(p&&t.value.trim()){p.name=t.value.trim();save();render()}return}

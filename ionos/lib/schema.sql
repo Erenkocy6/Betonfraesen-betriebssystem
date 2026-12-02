@@ -1,0 +1,76 @@
+-- Betonfräsen Betriebssystem – Tabellen für MySQL 8 / MariaDB (IONOS). Wird von setup.php angelegt.
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  pass_hash VARCHAR(255) NOT NULL,
+  rolle VARCHAR(60) NOT NULL DEFAULT 'Geschäftsführung',
+  aktiv TINYINT(1) NOT NULL DEFAULT 1,
+  mitarbeiter_id VARCHAR(40) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS app_state (
+  tenant VARCHAR(20) PRIMARY KEY,
+  version INT NOT NULL DEFAULT 0,
+  data LONGTEXT NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by VARCHAR(120) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS app_state_history (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tenant VARCHAR(20) NOT NULL,
+  version INT NOT NULL,
+  data LONGTEXT NOT NULL,
+  saved_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  saved_by VARCHAR(120) NULL,
+  KEY tenant_version (tenant, version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_name VARCHAR(120) NULL,
+  action VARCHAR(500) NOT NULL,
+  tenant VARCHAR(20) NULL,
+  ip VARCHAR(64) NULL,
+  KEY at_idx (at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS einladungen (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  tenant VARCHAR(20) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  tel VARCHAR(40) NULL,
+  mail VARCHAR(120) NULL,
+  funktion VARCHAR(80) NULL,
+  rolle VARCHAR(60) NOT NULL DEFAULT 'Mitarbeiter',
+  mitarbeiter_id VARCHAR(40) NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'offen',
+  erstellt_von VARCHAR(120) NULL,
+  erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  gueltig_bis DATETIME NOT NULL,
+  bestaetigt_am DATETIME NULL,
+  ip VARCHAR(64) NULL,
+  geraet VARCHAR(300) NULL,
+  text_version VARCHAR(40) NULL,
+  text_pruefsumme CHAR(64) NULL,
+  bestaetigungen TEXT NULL,
+  unterschrift_name VARCHAR(80) NULL,
+  unterschrift_bild MEDIUMTEXT NULL,
+  texte MEDIUMTEXT NULL,
+  KEY status_idx (status, erstellt_am)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_fails (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  ip VARCHAR(64) NOT NULL,
+  at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ip_at (ip, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS meta (
+  k VARCHAR(40) PRIMARY KEY,
+  v VARCHAR(255) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

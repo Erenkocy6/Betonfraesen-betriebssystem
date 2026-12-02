@@ -16,6 +16,7 @@ Legende: ✅ eingebaut · 🔎 bitte fachlich prüfen · ✋ muss die Firma selb
 | E-Rechnung an Unternehmen: XRechnung 3.0 / EN 16931 (CII), Pflicht zur Ausstellung ab 1.1.2027 (Vorjahresumsatz > 800.000 €) | ✅ 🔎 Noch nicht mit dem KoSIT-Validator geprüft. Erste echte Rechnung vor Versand validieren. | Rechnung → E-Rechnung |
 | Korrektur nur per Stornorechnung mit eigener Nummer und Bezug auf das Original (GoBD), Original bleibt erhalten | ✅ 🔎 Storno-XML nutzt TypeCode 384 mit negativen Beträgen; mit Steuerberater abstimmen, ob 381 (Gutschrift) gewünscht ist. | Rechnung → „Rechnung fehlerhaft?“ |
 | Unveränderbarkeit, Protokoll, Aufbewahrung 8 Jahre (Buchungsbelege, seit 2025) bzw. 6/10 Jahre | ✅ teilweise: jeder Stand wird versioniert, Änderungen protokolliert, „Alles leeren“ ist bei vorhandenen Rechnungen gesperrt. 🔎 Verfahrensdokumentation nach GoBD fehlt noch. | Server |
+| Belegkategorien mit SKR03-Kontovorschlag (z. B. Restaurant → 4650 Bewirtung, Werkzeug → 4985, Bahn & Flug → 4663); Restaurant-Belege werden markiert, bis Anlass und Teilnehmer eingetragen sind (§ 4 Abs. 5 Nr. 2 EStG, 70 % abziehbar) | ✅ 🔎 Konten mit der Steuerberatung abstimmen | Belege |
 | Barzahlung: Obergrenze und Identifizierung nach GwG | ✅ 🔎 Schwellenwerte in Einstellungen prüfen | Zahlung |
 
 ## 2. Verbraucher (Anwalt)

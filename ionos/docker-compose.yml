@@ -1,0 +1,18 @@
+# Lokaler Test der IONOS-Fassung: http://localhost:8090  (vorher ./build.sh)
+services:
+  web:
+    build: .
+    ports: ["8090:80"]
+    volumes: ["./dist:/var/www/html"]
+    depends_on: [db]
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: betonfraesen
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${IONOS_TEST_DB_PASS:-lokal-test-nur-hier}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes: ["ionos-db:/var/lib/mysql"]
+volumes:
+  ionos-db:
