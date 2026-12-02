@@ -17,6 +17,12 @@ export function ClassicFrame({ target, active, title }: { target: Target; active
   const [ready, setReady] = React.useState(false)
   const [src] = React.useState(() => '/klassisch.html?embed=1#buero/' + target.view + (target.id ? '/' + encodeURIComponent(target.id) : ''))
   const shown = React.useRef(keyOf(target))
+  const ohneServer = React.useRef(false)
+  // Ohne Netz gestartet: Sobald die App wieder online ist und alles hochgeladen hat, den Bereich frisch laden
+  React.useEffect(() => {
+    const h = () => { if (ohneServer.current && ref.current?.contentWindow) { setReady(false); ref.current.contentWindow.location.reload() } }
+    window.addEventListener('bf-wieder-online', h); return () => window.removeEventListener('bf-wieder-online', h)
+  }, [])
 
   // App → Rahmen: andere Seite zeigen
   React.useEffect(() => {
@@ -33,7 +39,7 @@ export function ClassicFrame({ target, active, title }: { target: Target; active
       if (e.origin !== location.origin || e.source !== ref.current?.contentWindow) return
       const d = e.data || {}
       if (!d.bf) return
-      if (d.typ === 'ready') setReady(true)
+      if (d.typ === 'ready') { setReady(true); ohneServer.current = !d.server }
       else if (d.typ === 'route') {
         const r = routeOf(String(d.view || 'uebersicht'), String(d.id || ''), !!d.form)
         shown.current = keyOf({ view: d.view, id: d.form ? 'neu' : String(d.id || '') })

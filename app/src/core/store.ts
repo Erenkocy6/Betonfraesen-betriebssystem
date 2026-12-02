@@ -49,23 +49,30 @@ export async function boot() {
     const { r, j } = await api('health')
     if (!r.ok && r.status !== 503 || !j || j.app !== 'ard-betriebssystem') throw new Error('kein Server')
     session = { on: true, checked: true, user: j.user || '', rolle: j.rolle || '', mid: j.mid || '', smtp: !!j.smtp, tenants: j.tenants || ['bf'] }
+    remember()
     emit()
     if (session.user) await pull()
   } catch {
+    // Kein Netz, aber hier war schon jemand angemeldet: mit dem Stand im Browser weiterarbeiten, später nachspeichern
+    const m = recall()
+    if (m && m.user) { session = { ...session, ...m, on: true, checked: true }; base = JSON.stringify(S); sync = { status: 'offline' }; emit(); return }   // base: beim Hochladen sauber zusammenführen
     session = { ...session, on: false, checked: true }; emit()   // ohne Server: nur im Browser (Vorschau)
   }
 }
+const SKEY = 'bf-sitzung'
+function remember() { try { if (session.user) localStorage.setItem(SKEY, JSON.stringify({ user: session.user, rolle: session.rolle, mid: session.mid, tenants: session.tenants })); else localStorage.removeItem(SKEY) } catch { /* egal */ } }
+function recall(): Partial<Session> | null { try { return JSON.parse(localStorage.getItem(SKEY) || 'null') } catch { return null } }
 export async function login(name: string, pass: string) {
   const { r, j } = await api('login', { method: 'POST', body: JSON.stringify({ name, pass }) })
   if (!r.ok) throw new Error(j.error || 'Anmeldung fehlgeschlagen.')
-  session = { ...session, user: j.user, rolle: j.rolle, mid: j.mid || '' }; emit()
+  session = { ...session, user: j.user, rolle: j.rolle, mid: j.mid || '' }; remember(); emit()
   await pull()
 }
 export async function logout() {
   try { await api('logout', { method: 'POST' }) } catch { /* egal */ }
   try { localStorage.removeItem(KEY) } catch { /* egal */ }
   S = migrate(emptyState()); base = null; ver = 0
-  session = { ...session, user: '', rolle: '', mid: '' }; setSync({ status: 'idle' })
+  session = { ...session, user: '', rolle: '', mid: '' }; remember(); setSync({ status: 'idle' })
 }
 export async function pull() {
   setSync({ status: 'loading' })
@@ -104,7 +111,12 @@ export async function push() {
   if (again) { again = false; queue() }
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => { if (session.on && session.user) push() })
+  // Wieder Netz: erst den Stand aus dem Browser hochladen (inkl. allem, was offline erfasst wurde), dann Bescheid geben
+  window.addEventListener('online', async () => {
+    if (!session.on || !session.user) return
+    await push()
+    window.dispatchEvent(new Event('bf-wieder-online'))
+  })
   /* Änderungen aus einem eingebetteten Bereich oder einem zweiten Tab übernehmen (gleicher Browser-Speicher) */
   window.addEventListener('storage', e => {
     if (e.key !== KEY || !e.newValue) return

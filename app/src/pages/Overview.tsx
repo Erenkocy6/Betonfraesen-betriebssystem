@@ -47,7 +47,7 @@ export function Overview() {
       <Stat label="Sofort erledigen" value={todos.filter(t => t.tone).length} icon={AlertCircle} tone={todos.some(t => t.tone === 'crit') ? 'destructive' : todos.some(t => t.tone) ? 'warning' : 'success'} hint={todos.filter(t => t.tone).length ? 'Freigaben, Rückfragen, Fristen' : 'Nichts Dringendes'} />
       <Stat label="Bald fällig" value={faellig.length} icon={CalendarClock} tone={faellig.length ? 'warning' : 'default'} hint="Rechnungen in den nächsten 7 Tagen" onClick={() => go('vorgaenge', 'rechnung')} />
       <Stat label="Baustellen" value={laufend.length} icon={HardHat} hint="laufen in den nächsten 7 Tagen" onClick={() => { location.href = classic('planung') }} />
-      <Stat label={'Umsatz ' + new Date().toLocaleDateString('de-DE', { month: 'long' })} value={eur(umsatz)} icon={Euro} tone="success" hint="netto aus Rechnungen" />
+      <Stat label={'Umsatz ' + new Date().toLocaleDateString('de-DE', { month: 'long' })} value={eur(umsatz)} icon={Euro} tone="success" hint="netto aus Rechnungen · zur Auswertung" onClick={allowedFor(rolle, 'auswertung') ? () => go('auswertung') : undefined} />
     </div>
 
     {leer ? <Card className="mt-6"><CardContent className="p-0"><Empty icon={Sparkles} title="Willkommen! Hier entsteht dein Betrieb." text="Lege zuerst deine Firmendaten und dein Team an. Danach kommen Kunden und Vorgänge dazu." action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => go('einstellungen')}><Building2 />Firmendaten</Button><Button variant="outline" onClick={() => go('mitarbeiter')}><HardHat />Team anlegen</Button></div>} className="border-0" /></CardContent></Card> :

@@ -16,6 +16,9 @@ import { Kunden } from '@/pages/Kunden'
 import { Mitarbeiter } from '@/pages/Mitarbeiter'
 import { Belege } from '@/pages/Belege'
 import { Einstellungen } from '@/pages/Einstellungen'
+import { Auswertung } from '@/pages/Auswertung'
+import { Kalender } from '@/pages/Kalender'
+import { Stunden } from '@/pages/Stunden'
 
 const PAGES: Record<string, (p: { param: string }) => React.ReactNode> = {
   uebersicht: () => <Overview />,
@@ -25,6 +28,9 @@ const PAGES: Record<string, (p: { param: string }) => React.ReactNode> = {
   mitarbeiter: ({ param }) => <Mitarbeiter param={param} />,
   belege: () => <Belege />,
   einstellungen: ({ param }) => <Einstellungen param={param} />,
+  auswertung: () => <Auswertung />,
+  kalender: () => <Kalender />,
+  stunden: () => <Stunden />,
 }
 
 function Routed() {

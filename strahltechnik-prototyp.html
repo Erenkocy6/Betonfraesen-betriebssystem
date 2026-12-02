@@ -3361,7 +3361,7 @@ function embedReport(){if(!EMBED||!EMB_READY||ui.mode!=='buero')return;const id=
   const k=ui.view+'|'+(id||'')+'|'+form;if(k===EMB_LAST)return;EMB_LAST=k;
   try{history.replaceState(null,'','#buero/'+ui.view+(id?'/'+encodeURIComponent(id):form?'/neu':''))}catch(e){}
   embPost({typ:'route',view:ui.view,id:id||'',form})}
-function embReady(){if(EMB_READY)return;EMB_READY=true;EMB_LAST='';embPost({typ:'ready'});embedReport()}
+function embReady(){if(EMB_READY)return;EMB_READY=true;EMB_LAST='';embPost({typ:'ready',server:!!(SRV.on&&SRV.user)});embedReport()}
 const typing=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&document.getElementById('app').contains(a))};
 window.addEventListener('message',e=>{if(!EMBED||e.origin!==location.origin||e.source!==parent)return;const d=e.data||{};
   if(d.typ==='go'){ui.mode='buero';routeTo(d.view,d.id||'');EMB_LAST='';render();window.scrollTo(0,0)}

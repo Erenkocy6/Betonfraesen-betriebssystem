@@ -25,13 +25,13 @@ export const DEF_BAUSTEINE = ['Abgerechnet wird nach tatsächlichem Aufmaß.', '
 /* Rollen: welche Bereiche jemand sieht (null = alles) */
 export const ROLES: Record<string, string[] | null> = {
   'Geschäftsführung': null, 'Mitarbeiter': [],
-  'Buchhaltung': ['post', 'freigaben', 'belege', 'buchhaltung', 'kunden', 'sicherung', 'einkauf'],
+  'Buchhaltung': ['auswertung', 'stunden', 'kalender', 'post', 'freigaben', 'belege', 'buchhaltung', 'kunden', 'sicherung', 'einkauf'],
   'Buchhaltung (Azubi)': ['belege', 'buchhaltung', 'fuhrpark'],
-  'Bauleitung / Vertrieb': ['post', 'freigaben', 'vorgaenge', 'vertrieb', 'ausschreibungen', 'instagram', 'planung', 'ordner', 'kunden', 'hotels', 'einkauf'],
-  'Arbeitssicherheit / SiGeKo': ['sicherheit', 'mitarbeiter', 'planung', 'ordner', 'fuhrpark', 'maschinen'],
-  'Fuhrpark': ['fuhrpark', 'maschinen', 'planung', 'werkstatt'],
-  'Hotels & Reisen': ['hotels', 'planung'],
-  'Werkstatt': ['werkstatt', 'maschinen', 'lager', 'fuhrpark', 'planung', 'einkauf'],
+  'Bauleitung / Vertrieb': ['kalender', 'stunden', 'post', 'freigaben', 'vorgaenge', 'vertrieb', 'ausschreibungen', 'instagram', 'planung', 'ordner', 'kunden', 'hotels', 'einkauf'],
+  'Arbeitssicherheit / SiGeKo': ['kalender', 'sicherheit', 'mitarbeiter', 'planung', 'ordner', 'fuhrpark', 'maschinen'],
+  'Fuhrpark': ['kalender', 'fuhrpark', 'maschinen', 'planung', 'werkstatt'],
+  'Hotels & Reisen': ['kalender', 'hotels', 'planung'],
+  'Werkstatt': ['kalender', 'werkstatt', 'maschinen', 'lager', 'fuhrpark', 'planung', 'einkauf'],
 }
 export const allowedFor = (rolle: string, k: string) => {
   if (['uebersicht', 'einstellungen'].includes(k)) return true

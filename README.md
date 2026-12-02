@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 | Datei | Inhalt |
 |---|---|
-| `app/` | Die App (React, Vite, Tailwind): Startseite, Menü, Übersicht, Vorgänge, Kunden, Mitarbeiter, Belege, Einstellungen. `npm run dev` in `app/` startet sie zum Entwickeln |
+| `app/` | Die App (React, Vite, Tailwind): Startseite, Menü, Übersicht, Auswertung, Kalender, Stunden, Vorgänge, Kunden, Mitarbeiter, Belege, Einstellungen. Offline-Start über `public/sw.js`. `npm run dev` in `app/` startet sie zum Entwickeln |
 | `strahltechnik-prototyp.html` | Programmlogik der übrigen Bereiche (Posteingang, Planung, Dokumente, Fuhrpark …), der Mitarbeiter-App und der Kundenseite. Wird als `klassisch.html` ausgeliefert und läuft in der App eingebettet im gleichen Design |
 | `design-auswahl.html` | Die 7 Designvorschläge. Gewählt: Design 3 „Wachstum“ |
 | `docs/hosting-aws-plan.md` | Plan für den Betrieb bei AWS Frankfurt |
@@ -173,10 +173,27 @@ Die App läuft im Browser auf Handy, Tablet und Computer, überall mit derselben
 - **Ausschreibungen:** Öffentliche Aufträge sammeln und bewerten. Aus einer Ausschreibung wird mit einem Klick ein Vorgang.
 - **Instagram:** Beitragsentwürfe aus fertigen Baustellen. Veröffentlicht wird nur nach deiner Freigabe.
 
+### Zahlen, Kalender und Stunden
+
+- **Auswertung** (*Start → Auswertung*, für Geschäftsführung und Buchhaltung):
+  - Umsatz des Jahres mit Vergleich zum Vorjahr, offene Posten mit Überfälligen, Wert der Angebote und Aufträge in Aussicht und die Angebotsquote der letzten 12 Monate.
+  - Umsatz pro Monat als Diagramm. Mit *Tabelle* siehst du die genauen Zahlen. Darunter stehen die durchschnittliche Zeit von Anfrage bis Rechnung und wie schnell Kunden zahlen.
+  - **Nachkalkulation je Projekt:** Erlös gegen die echten Kosten. Der Lohn kommt aus den Tagesrapporten (Stunden × Stundensatz aus *Einstellungen → Preise*), dazu Belege, Eingangsrechnungen und Hotels. Das Ergebnis und die Marge stehen je Projekt. Noch nicht abgerechnete Projekte sind als „vorläufig“ markiert.
+  - Wo die Vorgänge stehen, offene Rechnungen nach Alter, Auslastung des Teams in den nächsten 4 Wochen und die besten Kunden.
+- **Kalender** (*Baustelle & Team → Kalender*):
+  - Alles in einem Kalender: Einsätze, Besichtigungen, Termine, Werkstattaufträge, Urlaub und Krankheit, Zahlungsziele und Prüffristen (TÜV, UVV, E-Check, Fahrtenschreiber, Unterweisung, Nachweise).
+  - Oben blendest du Arten ein und aus. Rot umrandet sind Rückfragen vom Team und überfällige Fristen. Mit einem Tipp auf einen Eintrag öffnest du den Einsatz, Vorgang oder Mitarbeiter.
+  - Am Computer gibt es die Monatsansicht, am Handy die Liste.
+  - *In Handy-Kalender übernehmen* speichert eine Kalenderdatei (.ics). Auf dem Handy öffnen, dann stehen alle Termine im iPhone-, Android-, Outlook- oder Google-Kalender.
+- **Stunden** (*Baustelle & Team → Stunden*):
+  - Stunden je Mitarbeiter und Monat, direkt aus den Tagesrapporten. Antippen zeigt jeden Tag mit Baustelle.
+  - **Fehlende Rapporte** fallen sofort auf: Tage, an denen jemand eingeplant war, aber kein Rapport kam.
+  - *Für Lohnbüro exportieren* speichert eine Excel-taugliche Liste mit Summe je Mitarbeiter.
+
 ### Gut zu wissen
 
 - **Mehrere Personen gleichzeitig:** Speichern zwei Kollegen zur selben Zeit, werden die Änderungen zusammengeführt. Bei echtem Widerspruch gilt die Fassung, die zuerst auf dem Server war. Die andere bleibt als Kopie im Browser.
-- **Ohne Internet:** Die App speichert erst im Browser (Anzeige *Offline*) und lädt hoch, sobald die Verbindung wieder da ist.
+- **Ohne Internet** (Tiefgarage, Funkloch): Die App startet trotzdem, wenn sie vorher einmal mit Netz geöffnet war. Du arbeitest normal weiter, oben steht *Offline*. Sobald wieder Netz da ist, lädt sie alles hoch und führt es mit den Änderungen der Kollegen zusammen.
 - **Alte Links** (`…/#buero/…`, `…/neu/`) führen automatisch an die richtige Stelle.
 
 ## Grundregeln

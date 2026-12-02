@@ -39,7 +39,7 @@ AddType application/manifest+json .webmanifest
     Header set X-Frame-Options "SAMEORIGIN"
     Header set Content-Security-Policy "frame-ancestors 'self'"
   </FilesMatch>
-  <FilesMatch "^manifest\.webmanifest$">
+  <FilesMatch "^(manifest\.webmanifest|sw\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
