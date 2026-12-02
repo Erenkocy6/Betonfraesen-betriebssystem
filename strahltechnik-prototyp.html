@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Betonfräsen Datenmanagement</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -129,6 +131,11 @@ legend{font-family:var(--f-display);font-weight:700;font-size:1.05rem;margin-bot
 .side .count{font-family:var(--f-mono);font-size:.74rem;background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:1px 7px;white-space:nowrap}
 .side hr{border:0;border-top:1px solid var(--line);width:100%;margin:10px 0}
 .side .note{font-size:.8rem;color:var(--muted);padding:0 12px;margin:0}
+.side .navlist,.side .navgrp{display:flex;flex-direction:column;gap:2px}
+.side .navgrp+.navgrp{margin-top:10px}
+.side .navh{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:4px 12px 2px;opacity:.8}
+.side .navtoggle{display:none}
+.side .whoami{display:flex;flex-direction:column;padding:6px 8px 0;line-height:1.3}.side .whoami span{font-size:.8rem;color:var(--muted)}
 .main{min-width:0;display:flex;flex-direction:column;gap:20px}
 .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .pagehead h2{font-size:1.6rem}
@@ -391,9 +398,11 @@ h1,h2,h3{letter-spacing:-.015em}
   .flow li::before{margin:0;grid-row:span 2}
   .flow li:not(:last-child)::after{display:none}
   .portal{grid-template-columns:1fr}
-  .side{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
-  .side button{white-space:nowrap}
-  .side button[aria-current="true"]{box-shadow:inset 0 -3px 0 var(--accent)}
+  .side{position:static}
+  .side .navtoggle{display:flex;width:100%;justify-content:space-between;color:var(--fg);background:var(--surface-2);min-height:44px}
+  .side .navlist{display:none;margin-top:6px}
+  .side .navlist.open{display:flex}
+  .side .navlist button{min-height:44px}
   .side hr,.side .note{display:none}
   .two,.vgrid,.inbox,.appwrap{grid-template-columns:1fr}
   .kpis{grid-template-columns:1fr 1fr}
@@ -447,7 +456,20 @@ const TENANTS=[
 let FIRMA=TENANTS.find(t=>t.id==='hk')||TENANTS[0];
 try{const t=localStorage.getItem('betonfraesen-mandant');const f=TENANTS.find(x=>x.id===t);if(f)FIRMA=f}catch(e){}
 const keyOf=()=>'betonfraesen-v9-'+FIRMA.id;
-const SRV={on:false,user:'',rolle:'',ver:{},timer:null,busy:false,again:false,status:''};
+const SRV={on:false,user:'',rolle:'',ver:{},base:{},timer:null,busy:false,again:false,status:''};
+/* Drei-Wege-Zusammenführung: base = letzter gemeinsamer Server-Stand, mine = eigener Stand, theirs = Stand des Kollegen.
+   Listen mit id werden je Eintrag zusammengeführt. Haben beide dasselbe Feld verschieden geändert, gilt der Kollege (c.n zählt das). */
+function merge3(base,mine,theirs,c){const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  if(J(mine)===J(theirs))return mine;if(J(mine)===J(base))return theirs;if(J(theirs)===J(base))return mine;
+  const idList=a=>Array.isArray(a)&&a.every(x=>isO(x)&&x.id!=null);
+  if(idList(mine)&&idList(theirs)&&(base==null||idList(base))){const B=new Map((base||[]).map(x=>[x.id,x])),M=new Map(mine.map(x=>[x.id,x])),out=[];
+    theirs.forEach(t=>{const b=B.get(t.id),m=M.get(t.id);if(m)out.push(merge3(b,m,t,c));else if(!(b&&J(b)===J(t)))out.push(t)});
+    const T=new Set(theirs.map(x=>x.id));mine.forEach(m=>{if(T.has(m.id))return;const b=B.get(m.id);if(!(b&&J(b)===J(m)))out.push(m)});return out}
+  if(isO(mine)&&isO(theirs)){const b0=isO(base)?base:{},out={};new Set([...Object.keys(theirs),...Object.keys(mine)]).forEach(k=>{
+      if(!(k in mine)){if(!(k in b0)||J(b0[k])!==J(theirs[k]))out[k]=theirs[k];return}
+      if(!(k in theirs)){if(!(k in b0)||J(b0[k])!==J(mine[k]))out[k]=mine[k];return}
+      out[k]=merge3(b0[k],mine[k],theirs[k],c)});return out}
+  c.n++;return theirs}
 const YEAR=new Date().getFullYear();
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -952,14 +974,16 @@ function workerChat(m){const c=wchatOf(m),pend=(S.wpend||{})[m.id];
 
 /* ================= Ausbau: Rollen, Ordner, Rapporte, Fuhrpark, Hotels, Sicherheit, Werkstatt, Vertrieb ================= */
 const gvv=id=>((document.getElementById(id)||{}).value||'').trim();
+const NAV_GROUPS=[['Start',['uebersicht','assistent','post','freigaben']],['Verkauf & Kunden',['vorgaenge','kunden','vertrieb','ausschreibungen','instagram']],['Baustelle & Team',['planung','ordner','mitarbeiter','hotels']],['Betrieb',['fuhrpark','maschinen','werkstatt','lager','einkauf','sicherheit']],['Verwaltung',['belege','buchhaltung','sicherung','einstellungen']]];
 const ROLES={'Geschäftsführung':null,'Buchhaltung':['post','freigaben','belege','buchhaltung','kunden','sicherung','einkauf'],'Buchhaltung (Azubi)':['belege','buchhaltung','fuhrpark'],'Bauleitung / Vertrieb':['post','freigaben','vorgaenge','vertrieb','ausschreibungen','instagram','planung','ordner','kunden','hotels','einkauf'],'Arbeitssicherheit / SiGeKo':['sicherheit','mitarbeiter','planung','ordner','fuhrpark','maschinen'],'Fuhrpark':['fuhrpark','maschinen','planung','werkstatt'],'Hotels & Reisen':['hotels','planung'],'Werkstatt':['werkstatt','maschinen','lager','fuhrpark','planung','einkauf']};
 function seedUsers(){return FIRMA.id==='hk'?[
   {id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'},{id:'u1',name:'Fatih Ardic (Prokurist)',rolle:'Geschäftsführung'},{id:'u0',name:'Saniye Ardic (Geschäftsführerin)',rolle:'Geschäftsführung'},{id:'u2',name:'Frau Jäckel',rolle:'Buchhaltung'},{id:'u3',name:'Azubi 1',rolle:'Buchhaltung (Azubi)'},{id:'u4',name:'Azubi 2',rolle:'Buchhaltung (Azubi)'},
   {id:'u5',name:'Bauleiter (Name folgt)',rolle:'Bauleitung / Vertrieb'},{id:'u6',name:'Prof. Dr. Jäckel',rolle:'Arbeitssicherheit / SiGeKo'},{id:'u7',name:'Fuhrpark (Name folgt)',rolle:'Fuhrpark'},
   {id:'u8',name:'Buchung (Name folgt)',rolle:'Hotels & Reisen'},{id:'u9',name:'Alex',rolle:'Werkstatt'},{id:'u10',name:'Eduard',rolle:'Werkstatt'},{id:'u11',name:'Doka',rolle:'Werkstatt'}]
   :[{id:'u1',name:'Geschäftsführung',rolle:'Geschäftsführung'},{id:'u2',name:'Buchhaltung',rolle:'Buchhaltung'},{id:'u5',name:'Bauleitung',rolle:'Bauleitung / Vertrieb'},{id:'u6',name:'Arbeitssicherheit',rolle:'Arbeitssicherheit / SiGeKo'},{id:'u7',name:'Fuhrpark',rolle:'Fuhrpark'},{id:'u8',name:'Hotels & Reisen',rolle:'Hotels & Reisen'},{id:'u9',name:'Werkstatt',rolle:'Werkstatt'}]}
-const curUser=()=>(S.users||[]).find(u=>u.id===ui.user)||(S.users||[])[0]||{name:'',rolle:'Geschäftsführung'};
-const allowed=k=>{const r=ROLES[curUser().rolle];return !r||['uebersicht','assistent','einstellungen'].includes(k)||r.includes(k)};
+const curUser=()=>{if(SRV.on&&SRV.user){const n=String(SRV.user).toLowerCase(),u=(S.users||[]).find(x=>String(x.name).toLowerCase().startsWith(n));return {id:u?u.id:'srv',name:u?u.name:SRV.user,rolle:SRV.rolle}}
+  return (S.users||[]).find(u=>u.id===ui.user)||(S.users||[])[0]||{name:'',rolle:'Geschäftsführung'}};
+const allowed=k=>{const ro=curUser().rolle;if(!(ro in ROLES))return ['uebersicht','assistent','einstellungen'].includes(k);const r=ROLES[ro];return !r||['uebersicht','assistent','einstellungen'].includes(k)||r.includes(k)};
 function seedExtra(ops,W,d){
   const M=id=>ops.mitarbeiter.find(m=>m.id===id),LW=i=>addDays(W[0],-7+i);
   const b5={id:'B-05',name:'Beschichtung Tiefgarage Lindenhof',kurz:'Lindenhof',ort:'Beispielhausen',adresse:'Lindenhof 3, 35001 Beispielhausen',von:LW(0),bis:LW(4),beginn:'07:00',abfahrt:'06:15',abfahrtOrt:'Firmenhof',treffpunkt:'Zufahrt Tiefgarage',maschine:'Zwangsmischer, Rakel, Stachelwalzen',leistung:'Bodenbeschichtung OS 8, ca. 900 m²',bedarf:3,skills:['Beschichten'],hotel:'',fahrzeug:'Transporter 2',kontakt:'Hausverwaltung, 06404 11111',kundeMail:'verwaltung@lindenhof.example',hinweise:'Taupunkt beachten, Messwerte in den Tagesrapport.',vorgang:'',farbe:4,trupp:'T3',team:[],rapportPflicht:true,
@@ -1402,7 +1426,7 @@ function viewFuhrpark(){const F=(S.fahrzeuge||[]).filter(f=>!['Maschine','Elektr
   const drow=D.map(m=>{const last=(S.tacho||[]).filter(r=>r.mid===m.id).sort((a,b)=>a.datum<b.datum?1:-1)[0];return `<tr><td><b>${esc(m.name)}</b><br><span class="muted">${LANGN[m.lang]||'Deutsch'} · ${esc(kanalOf(m))}</span></td><td>${fPill(m.karte.gueltig,60)}</td><td class="mono">${dfmt(m.karte.download)}</td><td>${fPill(kartNext(m),7)}</td><td>${last?`<span class="pill ${(TSTAT[last.status]||TSTAT.ok)[0]}">${(TSTAT[last.status]||TSTAT.ok)[1]}</span>`:'–'}</td><td><button class="btn small" data-act="tachoNeu" data-v="${m.id}">Auslesung eintragen</button></td></tr>`}).join('');
   const tf=ui.tachoFor?`<form class="panel" id="tachoform" novalidate><h3>Auslesung Fahrerkarte eintragen</h3><div class="fgrid">
     <div class="field"><label for="tf-m">Fahrer</label><select id="tf-m">${D.map(m=>`<option value="${m.id}" ${m.id===ui.tachoFor?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
-    <div class="field"><label for="tf-f">LKW</label><select id="tf-f">${LK.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.kennz)})</option>`).join('')}</select></div>
+    <div class="field"><label for="tf-f">LKW</label><select id="tf-f">${LK.length?'':'<option value="">– noch kein LKW angelegt –</option>'}${LK.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.kennz)})</option>`).join('')}</select></div>
     <div class="field"><label for="tf-d">Ausgelesen am</label><input id="tf-d" type="date" value="${today()}"></div>
     <div class="field"><label for="tf-von">Zeitraum ab</label><input id="tf-von" type="date" value="${addDays(today(),-28)}"></div>
     <div class="field full"><span class="flabel">Gefundene Hinweise (mit Datum)</span><div class="checks">${VIOL.map(v=>`<label style="align-items:center"><input type="checkbox" id="tf-v-${v.k}"> <span style="flex:1">${esc(v.de)}</span><input type="date" id="tf-vd-${v.k}" aria-label="Datum: ${esc(v.de)}" style="border:1px solid var(--line);border-radius:5px;padding:2px 4px;background:var(--surface-2);margin:0"></label>`).join('')}</div></div>
@@ -1664,8 +1688,11 @@ function renderPortal(){
   const nav=[['uebersicht','Übersicht',''],['assistent','Claude-Assistent',''],['post','Posteingang',neu?neu+' neu':''],['freigaben','Freigaben',off?String(off):''],['vorgaenge','Vorgänge',''],['vertrieb','Vertrieb',navCount('vertrieb')],['ausschreibungen','Ausschreibungen',navCount('ausschreibungen')],['instagram','Instagram',navCount('instagram')],['planung','Einsatzplanung',fragen?fragen+(fragen>1?' Fragen':' Frage'):''],['ordner','Projekt-Ordner',navCount('ordner')],['hotels','Hotels & Reisen',navCount('hotels')],['fuhrpark','Fuhrpark',navCount('fuhrpark')],['maschinen','Maschinen & Geräte',navCount('maschinen')],['werkstatt','Werkstatt',navCount('werkstatt')],['sicherheit','Arbeitssicherheit',navCount('sicherheit')],['belege','Belege',ein?ein+' neu':''],['einkauf','Einkauf & Reklamation',navCount('einkauf')],['lager','Lager',low?low+' knapp':''],['buchhaltung','Buchhaltung',''],['mitarbeiter','Mitarbeiter',''],['kunden','Kunden',S.kunden.filter(c=>!c.geprueft).length?S.kunden.filter(c=>!c.geprueft).length+' prüfen':''],['sicherung','Datensicherung',''],['einstellungen','Einstellungen','']];
   const cur=k=>ui.view===k||(k==='vorgaenge'&&ui.view==='vorgang')||(k==='planung'&&(ui.view==='baustelle'||ui.view==='neuerEinsatz'));
   if(!allowed(ui.view)&&!['vorgang','baustelle','neuerEinsatz'].includes(ui.view))ui.view='uebersicht';
-  const side=`<nav class="side" aria-label="Büro"><div class="field" style="padding:0 4px 10px;min-width:180px"><label for="u-sel" class="label">Angemeldet als</label><select id="u-sel">${(S.users||[]).map(u=>`<option value="${u.id}" ${u.id===curUser().id?'selected':''}>${esc(u.name)} · ${esc(u.rolle)}</option>`).join('')}</select></div>${nav.filter(([k])=>allowed(k)).map(([k,t,c])=>`<button data-act="nav" data-v="${k}" aria-current="${cur(k)}">${t}${c?`<span class="count">${c}</span>`:''}</button>`).join('')}
-    <hr><p class="note">Alle Daten sind Beispiele und bleiben nur in diesem Browser.</p></nav>`;
+  const side=`<nav class="side" aria-label="Büro"><div class="field" style="padding:0 4px 10px;min-width:180px">${SRV.on&&SRV.user?`<span class="label">Angemeldet als</span><div class="whoami"><b>${esc(curUser().name)}</b><span>${esc(curUser().rolle)}</span></div>`:`<label for="u-sel" class="label">Angemeldet als</label><select id="u-sel">${(S.users||[]).map(u=>`<option value="${u.id}" ${u.id===curUser().id?'selected':''}>${esc(u.name)} · ${esc(u.rolle)}</option>`).join('')}</select>`}</div>${(()=>{const byK=Object.fromEntries(nav.map(x=>[x[0],x])),curT=(nav.find(([k])=>cur(k))||nav[0])[1];
+      const btn=([k,t,c])=>`<button data-act="nav" data-v="${k}" aria-current="${cur(k)}">${t}${c?`<span class="count">${c}</span>`:''}</button>`;
+      const grp=NAV_GROUPS.map(([g,ks])=>{const its=ks.filter(k=>byK[k]&&allowed(k));return its.length?`<div class="navgrp" role="group" aria-label="${esc(g)}"><span class="navh">${esc(g)}</span>${its.map(k=>btn(byK[k])).join('')}</div>`:''}).join('');
+      return `<button class="navtoggle" type="button" data-act="tog" data-v="navOpen" aria-expanded="${!!ui.navOpen}"><span>☰ Menü</span><b>${esc(curT)}</b></button><div class="navlist${ui.navOpen?' open':''}">${grp}</div>`})()}
+    <hr><p class="note">${SRV.on?'Gespeichert auf dem Server, für alle Kollegen gleich.':'Alle Daten bleiben nur in diesem Browser.'}</p></nav>`;
   const V={uebersicht:viewOverview,assistent:viewAssistent,post:viewPost,freigaben:viewFreigaben,vorgaenge:viewList,vorgang:()=>viewVorgang(byId(ui.id)),planung:viewPlanung,baustelle:()=>viewBaustelle(BS(ui.bs)),neuerEinsatz:viewNeuerEinsatz,belege:viewBelege,lager:viewLager,buchhaltung:viewBuchhaltung,mitarbeiter:viewMitarbeiter,kunden:viewKunden,sicherung:viewSicherung,ordner:viewOrdner,maschinen:viewMaschinen,vertrieb:viewVertrieb,hotels:viewHotels,fuhrpark:viewFuhrpark,werkstatt:viewWerkstatt,sicherheit:viewSicherheit,einkauf:viewEinkauf,ausschreibungen:viewAusschreibungen,instagram:viewInstagram,einstellungen:viewSettings};
   return `<div class="wrap"><div class="portal">${side}<div class="main">${(V[ui.view]||viewOverview)()}</div></div></div>`;
 }
@@ -2416,7 +2443,7 @@ function viewLager(){
   const kw=L.kundenware.map((w,i)=>{const v=byId(w.vid);return `<tr><td class="mono">${v?`<button class="linkbtn" data-act="open" data-id="${v.id}">${v.id}</button>`:esc(w.vid)}</td><td>${v?esc(kName(v.kunde)):'–'}</td><td>${esc(w.text)}</td><td class="mono">${esc(w.platz)}</td><td class="mono">${dfmt(w.ein)}</td><td>${w.aus?`<span class="chip">ausgegeben ${dfmt(w.aus)}</span>`:`<button class="btn small" data-act="kwAus" data-i="${i}">Ausgabe buchen</button>`}</td></tr>`}).join('');
   const bew=L.bew.slice().reverse().slice(0,10).map(b=>{const a=L.artikel.find(z=>z.id===b.aid)||{name:'?',einheit:''};return `<tr><td class="mono">${dfmt(b.datum)}</td><td>${esc(a.name)}</td><td class="num" style="color:${b.menge<0?'var(--crit)':'var(--ok)'}">${b.menge>0?'+':''}${fmtN(b.menge)} ${esc(a.einheit)}</td><td>${esc(bezugName(b.bezug))}</td><td>${b.mid?esc(MA(b.mid).name):'–'}</td></tr>`}).join('');
   const form=ui.lagerForm?`<form class="panel" id="lagerform" novalidate><h3>Buchung erfassen</h3><div class="fgrid">
-    <div class="field"><label for="lg-art">Artikel</label><select id="lg-art">${L.artikel.map(a=>`<option value="${a.id}">${esc(a.name)} (${esc(a.einheit)})</option>`).join('')}</select></div>
+    <div class="field"><label for="lg-art">Artikel</label>${L.artikel.length?`<select id="lg-art">${L.artikel.map(a=>`<option value="${a.id}">${esc(a.name)} (${esc(a.einheit)})</option>`).join('')}</select>`:`<p class="muted" style="margin:4px 0">Noch keine Artikel angelegt. Lege zuerst über „+ Artikel“ einen an.</p>`}</div>
     <div class="field"><label for="lg-typ">Art</label><select id="lg-typ"><option value="-1">Entnahme</option><option value="1">Zugang</option></select></div>
     <div class="field"><label for="lg-menge">Menge *</label><input id="lg-menge" inputmode="decimal"></div>
     <div class="field"><label for="lg-bezug">Für</label><select id="lg-bezug">${S.baustellen.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}<option value="WERK">Werkstatt / Halle</option><option value="LIEF">Lieferung</option></select></div>
@@ -2520,7 +2547,7 @@ function act(a,b,e){
   switch(a){
     case 'mode':setMode(val);return;
     case 'toForm':e.preventDefault();document.getElementById('anfrage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;
-    case 'nav':go(val);return;
+    case 'nav':ui.navOpen=false;go(val);return;
     case 'open':openV(id);return;
     case 'openDoc':openV(id,val);return;
     case 'filter':ui.filter=val;render();return;
@@ -2752,7 +2779,7 @@ document.addEventListener('change',e=>{
   if(t.id==='af-file'){ui.afFile=t.files[0]||null;if(t.files[0])shrink(t.files[0],1200,url=>{ui.afImg=url});return}
   if(t.id==='hf-file'){ui.hotelFile=t.files[0]||null;if(t.files[0])shrink(t.files[0],1000,url=>{ui.hotelImg=url;const p=document.getElementById('hf-prev');if(p)p.innerHTML='<img src="'+url+'" alt="Buchungsbestätigung">'});return}
   if(t.id==='tf-file'){ui.tfFile=t.files[0]||null;return}
-  if(t.id==='u-sel'){ui.user=t.value;if(!allowed(ui.view))ui.view='uebersicht';render();return}
+  if(t.id==='u-sel'){if(SRV.on&&SRV.user)return;ui.user=t.value;if(!allowed(ui.view))ui.view='uebersicht';render();return}
   if(t.dataset.fz){const f=S.fahrzeuge.find(x=>x.id===t.dataset.fz);f[t.dataset.k]=t.value;save();render();return}
   if(t.dataset.sel){ui.osel[t.dataset.sel]=t.checked;return}
   if(t.dataset.pr){S.pruef=S.pruef||{};if(t.checked)S.pruef[t.dataset.pr]={von:curUser().name,t:stamp()};else delete S.pruef[t.dataset.pr];save();return}
@@ -2857,7 +2884,7 @@ document.addEventListener('submit',e=>{
     MA(gv('abw-ma')).abw.push({von:gv('abw-von'),bis:gv('abw-bis'),grund:gv('abw-grund')});ui.abwForm=false;save();render();return}
   if(fid==='lagerform'){
     const menge=parseFloat(gv('lg-menge').replace(',','.'));if(!(menge>0)){document.getElementById('lg-err').textContent='Bitte eine Menge angeben.';return}
-    const x=S.lager.artikel.find(z=>z.id===gv('lg-art')),m=menge*(+gv('lg-typ'));if(!x)return;x.bestand=Math.max(0,x.bestand+m);
+    const x=S.lager.artikel.find(z=>z.id===gv('lg-art')),m=menge*(+gv('lg-typ'));if(!x){document.getElementById('lg-err').textContent='Bitte zuerst einen Artikel anlegen.';return}x.bestand=Math.max(0,x.bestand+m);
     S.lager.bew.push({datum:today(),aid:x.id,menge:m,bezug:gv('lg-bezug'),mid:gv('lg-ma')});
     if(x.bestand<x.min&&!x.bestellt&&!pendOrder(x.id)){const mg=Math.max(x.min,Math.ceil((x.min*2-x.bestand)/10)*10);createOut(null,'Bestellung',{an:x.lief,aid:x.id,menge:mg,betreff:'Bestellung: '+x.name,text:bestellText(x,mg)});addKi(x.name+' unter Mindestbestand, Bestellung vorbereitet')}
     ui.lagerForm=false;save();render();return}
@@ -2901,14 +2928,21 @@ async function srvLogout(){try{await fetch('api/logout',{method:'POST',credentia
 async function srvPull(){SRV.status='lädt …';srvBadge();
   try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{credentials:'same-origin'});if(r.status===401){SRV.user='';srvBadge();srvLogin('Sitzung abgelaufen. Bitte neu anmelden.');return}
     const j=await r.json();SRV.ver[FIRMA.id]=j.version||0;
-    if(j.data){S=j.data;migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
+    if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=j.data;migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
     render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
-async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();
-  try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:S,version:SRV.ver[FIRMA.id]||0})});const j=await r.json().catch(()=>({}));
+async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();const fid=FIRMA.id,sent=JSON.stringify(S);
+  try{const r=await fetch('api/state/'+encodeURIComponent(fid),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:JSON.parse(sent),version:SRV.ver[fid]||0})});const j=await r.json().catch(()=>({}));
     if(r.status===401){SRV.user='';srvLogin('Sitzung abgelaufen. Bitte neu anmelden. Deine letzte Änderung ist lokal gespeichert.')}
-    else if(r.status===409){S=j.data||S;migrate();SRV.ver[FIRMA.id]=j.version||0;try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='Konflikt: ein Kollege hat gleichzeitig gespeichert, neu geladen';render()}
+    else if(r.status===409&&fid===FIRMA.id){const theirs=j.data,c={n:0};SRV.ver[fid]=j.version||0;
+      if(theirs){const base=SRV.base[fid]?JSON.parse(SRV.base[fid]):null,mine=JSON.parse(JSON.stringify(S));
+        if(base){S=merge3(base,mine,JSON.parse(JSON.stringify(theirs)),c)}else{S=theirs;c.n=1}
+        SRV.base[fid]=JSON.stringify(theirs);migrate();
+        if(c.n){try{localStorage.setItem('betonfraesen-konflikt-'+fid,JSON.stringify({am:new Date().toISOString(),stand:mine}))}catch(e){}}
+        try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}
+        SRV.keep=Date.now()+20000;SRV.msg=c.n?'Ein Kollege hat gleichzeitig gespeichert. Zusammengeführt, bei '+c.n+' widersprüchlichen Angaben gilt seine Fassung. Deine Fassung liegt als Kopie in diesem Browser.':'mit Änderungen eines Kollegen zusammengeführt';SRV.status=SRV.msg;
+        SRV.again=true;render()}}
     else if(!r.ok){SRV.status='Fehler: '+(j.error||r.status)}
-    else{SRV.ver[FIRMA.id]=j.version;SRV.status='gespeichert '+new Date().toTimeString().slice(0,5)}}
+    else{SRV.ver[fid]=j.version;SRV.base[fid]=sent;SRV.status=(Date.now()<(SRV.keep||0)?SRV.msg+' · ':'')+'gespeichert '+new Date().toTimeString().slice(0,5)}}
   catch(e){SRV.status='offline, speichert lokal'}
   SRV.busy=false;srvBadge();if(SRV.again){SRV.again=false;srvQueue()}}
 function srvQueue(){if(!SRV.on||!SRV.user)return;clearTimeout(SRV.timer);SRV.timer=setTimeout(srvPush,1200)}
