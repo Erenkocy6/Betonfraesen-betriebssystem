@@ -1,0 +1,78 @@
+==================================================
+ANFRAGE 1: AMAZON WEB SERVICES (AWS)
+Senden über: https://aws.amazon.com/de/contact-us/ (Formular „Vertrieb kontaktieren“)
+==================================================
+
+Betreff: Anfrage Hosting einer internen Firmen-Software in Frankfurt (eu-central-1) mit KI über Amazon Bedrock
+
+Sehr geehrte Damen und Herren,
+
+wir sind ein Fachbetrieb für Betonfräsen und Kugelstrahlen mit Sitz in Stadtallendorf (Hessen). Wir lassen eine eigene Web-Software für unseren Betrieb entwickeln und möchten sie bei AWS in Frankfurt betreiben.
+
+Was die Software macht:
+- Anfragen, Angebote, Aufträge, Rechnungen (inkl. E-Rechnung ZUGFeRD/XRechnung)
+- Einsatzplanung für unsere Trupps, Mitarbeiter-App auf dem Handy
+- Belege, Fotos, Aufmaße, Projektakten, Fuhrpark und Fristen
+
+Unser Bedarf:
+1. Betrieb in Frankfurt (eu-central-1), alle Daten in der EU
+2. 10 bis 20 Nutzer mit Anmeldung, Rollen und Zwei-Faktor-Anmeldung
+3. Datenbank und Dateispeicher für Fotos und PDFs (Start ca. 50 GB, wachsend)
+4. Tägliche Sicherung, unveränderbare Aufbewahrung von Rechnungen über 10 Jahre (GoBD)
+5. KI-Funktionen mit Claude über Amazon Bedrock, nur mit EU-Verarbeitung
+6. Vertrag zur Auftragsverarbeitung (DSGVO)
+
+Unsere Fragen:
+- Welche Lösung empfehlen Sie für diese Größe, und mit welchen monatlichen Kosten müssen wir rechnen?
+- Ist Claude über Bedrock mit Verarbeitung ausschließlich in der EU nutzbar?
+- Können Sie uns einen AWS-Partner in Hessen oder Umgebung nennen, der die Einrichtung und Pflege übernimmt?
+- Gibt es Startguthaben oder Förderprogramme für kleine Unternehmen?
+
+Über einen Rückruf oder einen kurzen Termin freuen wir uns.
+
+Mit freundlichen Grüßen
+
+Furkan Ardic
+A.R.D. Kugelstrahltechnik GmbH & Co. KG
+Moselstraße 4, 35260 Stadtallendorf
+Tel. +49 6428 4444 994
+info@ard-kugelstrahltechnik.de
+
+
+==================================================
+ANFRAGE 2: HETZNER ONLINE
+Senden an: info@hetzner.com oder über das Kontaktformular auf hetzner.com
+==================================================
+
+Betreff: Anfrage Server für interne Firmen-Software, Standort Deutschland
+
+Sehr geehrte Damen und Herren,
+
+wir sind ein Fachbetrieb für Betonfräsen und Kugelstrahlen aus Stadtallendorf (Hessen). Wir lassen eine eigene Web-Software für unseren Betrieb entwickeln und suchen dafür einen Server in Deutschland.
+
+Was die Software macht:
+- Anfragen, Angebote, Aufträge, Rechnungen (inkl. E-Rechnung)
+- Einsatzplanung, Mitarbeiter-App auf dem Handy
+- Belege, Fotos, Aufmaße, Projektakten, Fuhrpark und Fristen
+
+Unser Bedarf:
+1. Serverstandort Deutschland
+2. 10 bis 20 Nutzer, Web-Anwendung mit Datenbank
+3. Speicher für Fotos und PDFs (Start ca. 50 GB, wachsend)
+4. Tägliche Sicherung, Aufbewahrung von Rechnungen über 10 Jahre (GoBD)
+5. Vertrag zur Auftragsverarbeitung (DSGVO)
+
+Unsere Fragen:
+- Welche Produkte empfehlen Sie (Cloud Server, Storage Box, Object Storage) und was kostet das im Monat?
+- Bieten Sie oder ein Partner die Einrichtung und laufende Pflege (Updates, Sicherheit, Backups) an?
+- Ist unveränderbarer Speicher (Object Lock) für die Rechnungsarchivierung möglich?
+
+Vielen Dank für Ihre Rückmeldung.
+
+Mit freundlichen Grüßen
+
+Furkan Ardic
+A.R.D. Kugelstrahltechnik GmbH & Co. KG
+Moselstraße 4, 35260 Stadtallendorf
+Tel. +49 6428 4444 994
+info@ard-kugelstrahltechnik.de
