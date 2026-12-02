@@ -156,6 +156,12 @@ app.get('/api/state/:tenant', auth, tenantOk, h(async (req, res) => {
   res.json({ data: x.data, version: x.version, updatedAt: x.updated_at, updatedBy: x.updated_by });
 }));
 
+// Nur die Versionsnummer: Das Programm fragt alle 20 Sekunden nach, ob Kollegen gespeichert haben (Alarm, Werkstatt-Bildschirm).
+app.get('/api/version/:tenant', auth, tenantOk, h(async (req, res) => {
+  const r = await pool.query('SELECT version FROM app_state WHERE tenant=$1', [req.params.tenant]);
+  res.json({ version: r.rows[0] ? r.rows[0].version : 0 });
+}));
+
 app.put('/api/state/:tenant', auth, tenantOk, h(async (req, res) => {
   const { data, version } = req.body || {};
   if (!data || typeof data !== 'object' || Array.isArray(data)) return res.status(400).json({ error: 'Daten fehlen.' });
