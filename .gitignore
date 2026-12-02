@@ -1,0 +1,24 @@
+# Datensicherungen und Exporte enthalten Kunden- und Mitarbeiterdaten: niemals hochladen
+betonfraesen-sicherung-*.json
+*.bak
+exports/
+backups/
+
+# Erzeugte Dokumente (Angebote, Rechnungen)
+AN-*.pdf
+RE-*.pdf
+AU-*.pdf
+LS-*.pdf
+*.txt.local
+
+# Lokale Einstellungen und Geheimnisse
+.env
+.env.*
+.claude/settings.local.json
+*.pem
+*.key
+
+# System
+Thumbs.db
+.DS_Store
+desktop.ini
