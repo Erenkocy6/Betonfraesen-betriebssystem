@@ -242,6 +242,12 @@ if (($r[0] ?? '') === 'einladungen') {
         if ($tel === '' && $mail === '') out(400, ['error' => 'Bitte Handynummer oder E-Mail angeben, sonst kommt der Link nicht an.']);
         if ($mail !== '' && !isMail($mail)) out(400, ['error' => 'Die E-Mail-Adresse stimmt nicht.']);
         if (q('SELECT 1 FROM users WHERE LOWER(name)=LOWER(?)', [$name])->fetch()) out(409, ['error' => 'Es gibt schon einen Zugang mit diesem Namen.']);
+        // Die Datenschutzhinweise nennen den Verantwortlichen mit Anschrift und Geschäftsführung (Art. 13 DSGVO). Ohne diese Angaben keine Einladung.
+        $fc = firmaVon($tenant); $fehlt = [];
+        if (trim((string)($fc['strasse'] ?? '')) === '' || trim((string)($fc['ort'] ?? '')) === '') $fehlt[] = 'Anschrift';
+        if (trim((string)($fc['gf'] ?? '')) === '') $fehlt[] = 'Geschäftsführung';
+        if (trim((string)($fc['tel'] ?? '')) === '' && trim((string)($fc['mail'] ?? '')) === '') $fehlt[] = 'Telefon oder E-Mail';
+        if ($fehlt) out(400, ['error' => 'Erst die Firmendaten vervollständigen (Einstellungen → Firma): ' . implode(', ', $fehlt) . '. Sie stehen in den Datenschutzhinweisen, die der Mitarbeiter unterschreibt.']);
         q("UPDATE einladungen SET status='zurueckgezogen' WHERE status='offen' AND LOWER(name)=LOWER(?)", [$name]);
         $mid = mb_substr(trim((string)bv('mid')), 0, 40) ?: ('m' . base_convert((string)(int)(microtime(true) * 1000), 10, 36));
         $tok = b64u(random_bytes(24)); $tage = (int)cfg('EINLADUNG_TAGE', 7);

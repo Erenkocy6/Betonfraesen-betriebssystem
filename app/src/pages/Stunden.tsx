@@ -47,7 +47,7 @@ export function Stunden() {
     </div>
 
     <div className="grid gap-4 sm:grid-cols-3">
-      <Stat label="Stunden gesamt" value={fmtH(summe)} icon={Clock} hint={`${R.zeilen.length} Einträge aus Tagesrapporten`} />
+      <Stat label="Stunden gesamt" value={fmtH(summe)} icon={Clock} hint={`${R.zeilen.length} ${R.zeilen.length === 1 ? 'Eintrag' : 'Einträge'} aus Tagesrapporten`} />
       <Stat label="Im Einsatz" value={aktiv.filter((p: Any) => p.stunden).length} icon={Users} hint={`von ${R.personen.length} Mitarbeitern`} />
       <Stat label="Fehlende Rapporte" value={fehlen} icon={FileWarning} tone={fehlen ? 'warning' : 'success'} hint={fehlen ? 'Tage, an denen jemand eingeplant war, aber kein Rapport kam' : 'Alles vollständig'} />
     </div>

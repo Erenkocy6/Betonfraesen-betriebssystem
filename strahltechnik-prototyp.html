@@ -545,6 +545,8 @@ body::before{background:var(--surface)}
 @media (max-width:560px){.pagehead h2,.hello h2{font-size:1.4rem}.panel{padding:16px}.btn{min-height:40px}.btn.small{min-height:34px}}
 /* Eingebettet in die App: Kopfzeile, Menü und Statusanzeige übernimmt die App */
 html.embed .topbar,html.embed .side,html.embed #srvbadge,html.embed body::before{display:none!important}
+/* Platz unter dem Inhalt, damit die Anmelde-Leiste unten rechts keine Knöpfe oder Felder verdeckt */
+html.mit-badge body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 html.embed body{margin:0;background:var(--bg)}
 html.embed .wrap{max-width:1280px;padding-left:16px;padding-right:16px}
 html.embed .portal{display:block;padding-block:20px 48px}
@@ -639,6 +641,8 @@ const EINHEITEN=['Stk','pauschal','m²','Tag','Std','kg'];
 const BAUSEITS={strom:'Stromanschluss 400 V / 63 A (CEE) in max. 50 m Entfernung',wasser:'Wasseranschluss für die Reinigung',container:'Stellfläche für Container und LKW (ca. 12 × 3 m)',zufahrt:'Zufahrt für LKW 7,5 t, Durchfahrtshöhe mind. 2,20 m',raeumung:'Flächen geräumt und besenrein',absperrung:'Absperrung und Verkehrssicherung',sanitaer:'Nutzung von Sanitäranlagen',entsorgung:'Entsorgung des Strahlguts durch den Auftraggeber'};
 const DEF_SET={fbNr:'',fbGueltig:'',dsbName:'',dsbKontakt:'',aufsicht:'Der Hessische Beauftragte für Datenschutz und Informationsfreiheit, Postfach 3163, 65021 Wiesbaden, www.datenschutz.hessen.de',barSchwelle:3000,barLimit:10000,format:'XRechnung',mwst:19,zahlungsziel:14,preisBeton:6.20,preisStahl:14.50,zuschlagBeschichtung:2.40,entsorgung:0.85,einrichtung:650,aggregat:180,container:390,autoBuchen:true,stundensatz:42,preisFraesen:4.5,wartezeit:299,einsatztag:0};
 const LEISTUNGEN=['Fräsen','Kugelstrahlen','Schleifen','Betonpolieren','Betoninstandsetzung','Untergrundvorbereitung','Beschichtung'];
+/* Welche Fähigkeit eine Leistung auf der Baustelle braucht (für Vorschläge in der Einsatzplanung) */
+const skillFuer=l=>({'Fräsen':'Fräsen','Kugelstrahlen':'Strahlen','Untergrundvorbereitung':'Strahlen','Beschichtung':'Beschichten'})[l]||'Fräsen';
 const DEF_BAUSTEINE=['Abgerechnet wird nach tatsächlichem Aufmaß.','Wartezeiten, die wir nicht zu vertreten haben, berechnen wir mit {wartezeit} pro Stunde.','Bauseits stellt der Auftraggeber Strom (400 V / 63 A), Wasser und eine freie Zufahrt für LKW.','Das Angebot ist 30 Tage gültig. Zahlbar innerhalb von 14 Tagen ohne Abzug.'];
 function km(a,b){const p=ORTE[a]||ORTE.Musterstadt,q=ORTE[b]||ORTE.Musterstadt,r=Math.PI/180;const h=Math.sin((q[0]-p[0])*r/2)**2+Math.cos(p[0]*r)*Math.cos(q[0]*r)*Math.sin((q[1]-p[1])*r/2)**2;return Math.round(2*6371*Math.asin(Math.sqrt(h))*1.3)}
 function weekStart(){const d=new Date(today()+'T12:00:00');return addDays(today(),-((d.getDay()+6)%7))}
@@ -832,7 +836,10 @@ function load(){try{const r=localStorage.getItem(keyOf());return r?JSON.parse(r)
 function save(){try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}srvQueue()}
 function emptyState(){return {settings:Object.assign({},DEF_SET),counter:{V:0,AN:0,AU:0,LS:0,RE:0},vorgaenge:[],mails:[],outbox:[],lager:{artikel:[],bew:[],kundenware:[]},kilog:[],kunden:[],eing:[],backup:{cloud:'',lokal:''},mitarbeiter:[],baustellen:[],belege:[],trupps:[],aufgaben:[],docs:[],wchat:{},wpend:{},users:seedUsers(),fahrzeuge:[],hotels:[],rapporte:[],leads:[],pruef:{},steuerfragen:[],tacho:[],projekte:[]}}
 function migrate(){S.settings=Object.assign({},DEF_SET,S.settings||{});applyFirma();S.users=S.users||seedUsers();if(FIRMA.id==='hk'&&!S.users.some(u=>u.id==='uF'))S.users.unshift({id:'uF',name:'Furkan Ardic (Inhaber)',rolle:'Geschäftsführung'});
-  ['termine','reklamationen','bestellungen','ausschreibungen','posts'].forEach(k=>{S[k]=S[k]||[]});if(!S.textbausteine)S.textbausteine=DEF_BAUSTEINE.slice()}
+  ['termine','reklamationen','bestellungen','ausschreibungen','posts'].forEach(k=>{S[k]=S[k]||[]});if(!S.textbausteine)S.textbausteine=DEF_BAUSTEINE.slice();
+  /* Einsätze aus echten Vorgängen brauchen einen Tagesrapport (Stunden, Nachkalkulation). Ältere Einsätze hatten das nicht gesetzt. */
+  (S.baustellen||[]).forEach(b=>{if(b.rapportPflicht==null&&b.vorgang){const v=S.vorgaenge.find(x=>x.id===b.vorgang);if(v&&v.beispiel===false){b.rapportPflicht=true;MIG_DIRTY=true}}})}
+let MIG_DIRTY=false;
 function init(fresh,sample){S=fresh?null:load();if(!S||!S.mails){if(sample){S=seed();seedAfter()}else S=emptyState()}migrate();save()}
 const EMBED=document.documentElement.classList.contains('embed');
 const ui={mode:'buero',view:'uebersicht',id:null,doc:null,filter:'alle',submitted:null,fotos:[],resetArmed:false,payErr:'',payArt:'Überweisung',bs:null,ordner:'alle',belegForm:false,abwForm:false,belegImg:null,mail:null,mailForm:false,lagerForm:false,appMid:'m7',appTab:'einsaetze',appToast:'',appImg:null,outFocus:null,chat:[],belegFile:null,user:'uF',ofold:null,osel:{},otext:''};
@@ -859,6 +866,11 @@ function steuerHinweise(v,type){const L=[];
   return L}
 function sums(v){const netto=v.pos.reduce((a,p)=>a+line2(p),0);const n=Math.round(netto*100)/100;const mwst=Math.round(n*taxRate(v))/100;return {netto:n,mwst,brutto:Math.round((n+mwst)*100)/100}}
 const kName=k=>k.typ==='Firma'?k.firma:k.name;
+/* Dateiname für Dokumente, z. B. Angebot_AN-2026-0001 */
+const docDatei=(v,t)=>{const lab={AN:'Angebot',AU:'Auftragsbestaetigung',RE:'Rechnung'}[t]||t;const nr=String(v.nr[t]||v.id);return lab+'_'+nr};
+/* Anrede für Mails: mit Ansprechpartner persönlich, bei Firmen ohne Namen förmlich */
+const anredeK=k=>{const n=String((k&&k.name)||'').trim();return n?'Guten Tag '+n+',':(k&&k.typ==='Firma'?'Sehr geehrte Damen und Herren,':'Guten Tag,')};
+const joinDot=(...a)=>a.map(x=>String(x||'').trim()).filter(Boolean).map(esc).join(' · ');
 const byId=id=>S.vorgaenge.find(v=>v.id===id);
 const byMail=id=>S.mails.find(m=>m.id===id);
 const MA=id=>S.mitarbeiter.find(m=>m.id===id)||{id,name:'Unbekannt',skills:[],abw:[],ort:'Musterstadt',kanal:'SMS',tel:''};
@@ -880,7 +892,7 @@ function createOut(v,typ,extra){
   if(typ!=='Nachricht'&&S.outbox.some(o=>o.status==='offen'&&o.typ===typ&&o.vid===(v?v.id:'')&&(o.aid||'')===(extra.aid||'')))return;
   const k=v?v.kunde:null,s=v?sums(v):null;
   const gruss='\n\nMit freundlichen Grüßen\n'+FIRMA.name+'\nTel. '+FIRMA.tel;
-  const anrede=k?'Guten Tag '+(k.name||'')+',\n\n':'';
+  const anrede=k?anredeK(k)+'\n\n':'';
   let betreff=extra.betreff||'',text=extra.text||'';
   if(typ==='Rückfrage'&&!extra.text){const f=v.ki&&v.ki.fehlend.length?v.ki.fehlend:['Maße bzw. Fläche','Fotos vom aktuellen Zustand'];betreff='Ihre Anfrage: '+v.objekt;text=anrede+'vielen Dank für Ihre Anfrage zu „'+v.objekt+'“. Damit wir Ihnen ein genaues Angebot machen können, brauchen wir noch:\n'+f.map(x=>'- '+x).join('\n')+(v.typ==='Baustelle'?'\n\nGerne schauen wir uns alles kostenlos vor Ort an. Nennen Sie uns einfach einen passenden Termin.':'')+gruss}
   else if(typ==='Besichtigungstermin'){const b=v.bes;betreff='Besichtigungstermin: '+v.objekt;text=anrede+'gerne schauen wir uns „'+v.objekt+'“ vor Ort an.\n\nTermin: '+dfmt(b.datum)+' um '+b.zeit+' Uhr\nVon uns kommt: '+MA(b.mid).name+' (Bauleitung)\n\nBitte bestätigen Sie den Termin kurz oder nennen Sie uns einen anderen.'+gruss}
@@ -1667,9 +1679,13 @@ function stichRegel(t){const low=t.toLowerCase(),r={};const m2=t.match(/(\d[\d.]
   const ti=t.match(/(\d+(?:[.,]\d+)?)\s*cm/i);if(ti)r.tiefe=ti[1].replace(',','.');
   r.leistung=/fräs|fraes|frez/.test(low)?'Fräsen':/strahl|kumlama/.test(low)?'Kugelstrahlen':/schleif|zımpara/.test(low)?'Schleifen':/polier/.test(low)?'Betonpolieren':/beschicht|kaplama/.test(low)?'Beschichtung':'';
   r.untergrund=/asphalt|asfalt/.test(low)?'Asphalt':/estrich|şap/.test(low)?'Estrich':/stahl|çelik/.test(low)?'Stahl':/beton/.test(low)?'Beton':'';
-  const ort=t.match(/\b(?:in|nach)\s+([A-ZÄÖÜ][a-zäöüß\-]+)/)||t.match(/^([A-ZÄÖÜ][a-zäöüß\-]+)/);r.ort=ort?ort[1]:'';
+  const ort=t.match(/\b(?:in|nach)\s+([A-ZÄÖÜ][a-zäöüß\-]+)/)||t.match(/^([A-ZÄÖÜ][a-zäöüß\-]+)/);
+  /* Das erste Wort ist nur dann ein Ort, wenn es keine Leistung, kein Material und kein Objekt ist */
+  r.ort=ort&&!/fräs|fraes|strahl|schleif|polier|beschicht|instandsetz|beton|asphalt|estrich|stahl|halle|parkhaus|garage|lager|boden|kunde|angebot|anfrage/i.test(ort[1])?ort[1]:'';
   const ku=t.match(/kunde[:\s]+([^,\n]+)/i)||t.match(/müşteri[:\s]+([^,\n]+)/i);r.kunde=ku?ku[1].trim():'';
-  const ob=t.match(/[A-Za-zÄÖÜäöüß\-]*(halle|hallenboden|parkhaus|garage|lager|straße|hof|werk|platz|rampe)[a-zäöüß]*/i);const obw=ob?ob[0].charAt(0).toUpperCase()+ob[0].slice(1):(r.leistung?r.leistung+'sfläche':'Fläche');r.objekt=obw+(r.ort?' '+r.ort:'');
+  const ml=t.match(/[^\s@,;<>()]+@[^\s@,;<>()]+\.[a-z]{2,}/i);r.mail=ml?ml[0]:'';
+  const tel=t.match(/(?:\+|\b0)[\d][\d \/\-]{5,}\d/);r.tel=tel?tel[0].trim():'';
+  const ob=t.match(/[A-Za-zÄÖÜäöüß\-]*(halle|hallenboden|parkhaus|garage|lager|straße|hof|werk|platz|rampe)[a-zäöüß]*/i);const obw=ob?ob[0].charAt(0).toUpperCase()+ob[0].slice(1):(r.leistung||'Fläche');r.objekt=obw+(r.ort?' '+r.ort:'');
   r.besonderheiten=[/strom/.test(low)?'Strom bauseits':'',/wasser|su /.test(low)?'Wasser bauseits':'',/nacht|gece/.test(low)?'Arbeit nachts':'',/wochenende|hafta sonu/.test(low)?'Arbeit am Wochenende':''].filter(Boolean).join(', ');
   r.angebotstext='vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen '+(r.leistung?r.leistung.toLowerCase()==='fräsen'?'das Fräsen':'das '+r.leistung:'die gewünschten Arbeiten')+(r.untergrund?' des '+r.untergrund+'s':'')+(r.flaeche?' auf ca. '+fmtN(r.flaeche)+' m²':'')+(r.ort?' in '+r.ort:'')+' wie folgt an:';return r}
 async function aiStich(){const t=gval('vg-st'),h=document.getElementById('vg-sthint');if(!t){if(h)h.textContent='Bitte erst Stichworte eingeben oder sprechen.';return}
@@ -1679,7 +1695,7 @@ async function aiStich(){const t=gval('vg-st'),h=document.getElementById('vg-sth
   const set=(i,x)=>{const el=document.getElementById(i);if(el&&x!==undefined&&x!=='')el.value=x};
   set('vg-o',String(r.objekt||''));set('vg-l',String(r.leistung||''));set('vg-fl',r.flaeche?String(parseInt(r.flaeche,10)):'');set('vg-ti',String(r.tiefe||''));set('vg-text',String(r.angebotstext||''));
   const u=document.getElementById('vg-u');if(u&&r.untergrund&&[...u.options].some(o=>o.value===r.untergrund))u.value=r.untergrund;
-  set('vg-n',[r.besonderheiten,r.ort?'Ort: '+r.ort:''].filter(Boolean).join('. '));
+  set('vg-n',[r.besonderheiten,r.ort?'Ort: '+r.ort:'',r.tel?'Tel. '+r.tel:''].filter(Boolean).join('. '));if(r.mail&&!gval('vg-km'))set('vg-km',String(r.mail));
   if(r.kunde){const c=S.kunden.find(c=>kName(c).toLowerCase().includes(String(r.kunde).toLowerCase()));if(c)document.getElementById('vg-k').value=c.nr;else set('vg-kn',String(r.kunde))}
   document.getElementById('vg-art').value='3';document.getElementById('vg-typ').value='Baustelle';
   const fehlt=(Array.isArray(r.fehlt)?r.fehlt:[]).concat(r.flaeche?[]:['Fläche']).concat(r.kunde?[]:['Kunde']);
@@ -1988,7 +2004,7 @@ function viewFreigaben(){
     <label class="label" for="ot-${o.id}">Nachricht, kann bearbeitet werden${o.typ==='Rechnung'?' ({RE} wird zur Rechnungsnummer)':''}</label><textarea id="ot-${o.id}">${esc(o.text)}</textarea>${aiOutBar(o)}
     <div class="inrow"><button class="btn primary" data-act="outOk" data-id="${o.id}">${isMail(o.an)?(SRV.on&&SRV.smtp?'Freigeben und senden':'Freigeben und E-Mail öffnen'):'Freigeben'}</button><button class="btn ghost" data-act="outNo" data-id="${o.id}">Verwerfen</button>${v&&(o.typ==='Angebot'||o.typ==='Auftragsbestätigung'||o.typ==='Rechnung')?`<button class="btn ghost" data-act="openDoc" data-id="${v.id}" data-v="${o.typ==='Angebot'?'AN':o.typ==='Rechnung'?'RE':'AU'}">Anhang ansehen</button>`:''}</div></section>`};
   return `<div class="pagehead"><div><div class="label">Nichts geht ohne dich raus</div><h2>Freigaben</h2></div></div>
-  ${ui.outMsg?`<div class="notice ${ui.outMsg.ok?'':'crit'}" role="status"><b>${esc(ui.outMsg.t)}</b>${ui.outMsg.ok?'':`<div class="inrow" style="margin-top:8px"><button class="btn small" data-act="outMailto" data-id="${esc(ui.outMsg.id)}">Mit E-Mail-Programm senden</button></div>`}</div>`:''}
+  ${ui.outMsg?`<div class="notice ${ui.outMsg.ok?'':'crit'}" role="status"><b>${esc(ui.outMsg.t)}</b>${ui.outMsg.ok||ui.outMsg.block?'':`<div class="inrow" style="margin-top:8px"><button class="btn small" data-act="outMailto" data-id="${esc(ui.outMsg.id)}">Mit E-Mail-Programm senden</button></div>`}</div>`:''}
   <div class="notice"><b>So arbeitet die KI mit</b>Die KI liest E-Mails, legt Vorgänge an und schreibt Rückfragen, Angebote, Auftragsbestätigungen und Bestellungen vor. Alles, was an Kunden oder Lieferanten geht, landet hier und wird erst nach deinem Klick verschickt.</div>
   ${off.length?off.map(card).join(''):'<div class="panel"><p class="muted" style="margin:0">Nichts zu prüfen.</p></div>'}
   ${done.length?`<section class="panel" style="padding:6px 8px"><div class="tablebox"><table><thead><tr><th>Gesendet</th><th>Art</th><th>An</th><th>Betreff</th><th>Status</th></tr></thead><tbody>${done.map(o=>`<tr><td class="mono">${dfmt((o.gesendet||o.t).slice(0,10))}</td><td>${esc(o.typ)}</td><td>${esc(o.an)}</td><td>${esc(o.betreff)}</td><td>${o.status==='gesendet'?'<span class="pill s-ok">Gesendet</span>':'<span class="chip">Verworfen</span>'}</td></tr>`).join('')}</tbody></table></div></section>`:''}`;
@@ -2059,14 +2075,14 @@ function viewVorgang(v){
   <div class="vgrid">
     <div>
       <section class="panel"><h3>Anfrage</h3><dl class="facts">
-        <dt>Kunde</dt><dd><b>${esc(kName(k))}</b>${k.typ==='Firma'?' · '+esc(k.name):''}</dd><dt>Kontakt</dt><dd>${esc(k.mail)} · ${esc(k.tel)||'–'}</dd>
+        <dt>Kunde</dt><dd><b>${esc(kName(k))}</b>${k.typ==='Firma'&&k.name?' · '+esc(k.name):''}</dd><dt>Kontakt</dt><dd>${joinDot(k.mail,k.tel)||'–'}</dd>
         <dt>Adresse</dt><dd>${esc([k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '))||'–'}</dd>
         <dt>Leistung</dt><dd>${esc(v.leistung)||'–'}</dd>
         ${isPrivat(v)&&v.typ!=='Werkstatt'?`<dt>Widerruf</dt><dd>${v.dat.AU?'Frist bis '+dfmt(wrEnde(v)):'Belehrung steht im Angebot'}${v.widerruf&&v.widerruf.frueh?` · Früher Beginn verlangt am ${dfmt(v.widerruf.frueh.datum)} (${esc(v.widerruf.frueh.wie)}) <button class="linkbtn" data-act="vFrueh" data-id="${v.id}" data-v="0">zurücknehmen</button>`:` · <button class="linkbtn" data-act="vFrueh" data-id="${v.id}" data-v="1">Kunde verlangt früheren Beginn</button>`}${wrProblem(v)?' <span class="chip crit">Einsatz liegt in der Widerrufsfrist</span>':''}${ui.fruehArm===v.id?`<div class="notice warn" style="margin-top:6px"><b>Nur bestätigen, wenn die Erklärung des Kunden vorliegt</b><p style="margin:4px 0">Der Kunde muss den Satz aus dem Angebot per E-Mail oder unterschrieben geschickt haben. Die Erklärung im Projekt-Ordner ablegen. Ohne sie muss er bei Widerruf nichts zahlen.</p><div class="inrow"><select id="fr-wie" aria-label="Wie liegt die Erklärung vor?"><option>per E-Mail</option><option>unterschrieben auf Papier</option></select><button class="btn small primary" data-act="vFrueh" data-id="${v.id}" data-v="1">Erklärung liegt vor</button></div></div>`:''}</dd>`:''}
         <dt>Umsatzsteuer</dt><dd>${taxMode(v)==='13b'?'§ 13b UStG: Kunde schuldet die Steuer':S.settings.mwst+' % (normal)'}${v.nr.RE?'':` <button class="linkbtn" data-act="vSteuer" data-id="${v.id}">ändern</button>`}${taxMode(v)==='13b'&&!k.ustid?' <span class="chip">USt-IdNr. des Kunden fehlt</span>':''}</dd>
         <dt>Untergrund</dt><dd>${esc(v.untergrund)||'–'}</dd>
         ${v.flaeche?`<dt>Fläche</dt><dd>${fmtN(v.flaeche)} m²</dd>`:''}${v.menge?`<dt>Menge</dt><dd>${esc(v.menge)}</dd>`:''}${v.masse?`<dt>Maße</dt><dd>${esc(v.masse)}</dd>`:''}
-        <dt>Wunschtermin</dt><dd>${esc(ter)}</dd><dt>Eingang</dt><dd>${dfmt(v.dat.V)} per ${esc(v.quelle)}</dd><dt>Hinweise</dt><dd>${esc(v.notiz)||'–'}</dd>${k.ustid?`<dt>USt-IdNr.</dt><dd class="mono">${esc(k.ustid)}</dd>`:''}</dl>
+        <dt>Wunschtermin</dt><dd>${esc(ter)}</dd><dt>Eingang</dt><dd>${dfmt(v.dat.V)} ${v.quelle==='Manuell'?'von Hand angelegt':v.quelle?'über '+esc(v.quelle):''}</dd><dt>Hinweise</dt><dd>${esc(v.notiz)||'–'}</dd>${k.ustid?`<dt>USt-IdNr.</dt><dd class="mono">${esc(k.ustid)}</dd>`:''}</dl>
         ${ki}${antw}${v.fotos.length?`<div class="thumbs" style="margin-top:14px">${v.fotos.map(f=>`<img src="${f}" alt="Foto">`).join('')}</div>`:''}
       </section>
       ${bes}
@@ -2109,7 +2125,7 @@ function actionPanel(v,s){
     case 5:{let team='';if(a&&a.bid&&BS(a.bid)){const b=BS(a.bid);team=`<p>${esc(b.name)}: ${b.team.length} Mitarbeiter, ${b.team.filter(x=>x.status==='bestaetigt').length} bestätigt.</p>`}
       return box('In Ausführung',team+aufmassPanel(v)+`<div>${btn('vFertig',v.typ==='Baustelle'?'Fertig: Abnahmeprotokoll erstellen':'Fertig: Lieferschein erstellen')}</div>`)}
     case 6:if(pend)return box('Abnahme',pendHtml);
-      return box('Abnahme',`<p>${v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein'} ${esc(v.nr.LS)} ist erstellt. Jetzt die Rechnung vorbereiten. Sie bekommt ihre Nummer erst beim Freigeben und wird dann festgeschrieben.</p>${aufmassPanel(v)}<div>${btn('vReOut','Rechnung erstellen (Entwurf)')}</div>`);
+      return box('Abnahme',`<p>${v.typ==='Baustelle'?'Abnahmeprotokoll':'Lieferschein'} ${esc(v.nr.LS)} ist erstellt. Jetzt die Rechnung vorbereiten. Sie bekommt ihre Nummer erst beim Freigeben und wird dann festgeschrieben.</p>${aufmassPanel(v)}${(()=>{const P=reProblems(v);return P.length?`<div class="notice warn"><b>Vor der Rechnung ergänzen</b><ul class="bsl">${P.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div><button class="btn primary" disabled>Rechnung erstellen (Entwurf)</button></div>`:`<div>${btn('vReOut','Rechnung erstellen (Entwurf)')}</div>`})()}`);
     case 7:return payPanel(v,s);
     default:{const z=v.zahlung||{};return box('Abgeschlossen',`<div class="notice ok"><b>Bezahlt am ${dfmt(z.datum)}</b>${esc(z.art)} · ${eur(s.brutto)}${z.gwg?'<p>Identifizierung und Herkunft des Geldes dokumentiert: '+esc(z.gwg.herkunft)+'</p>':''}<p>In der Buchhaltung gebucht.</p></div>`)}
   }
@@ -2261,6 +2277,8 @@ function renderDoc(v,type){
 /* E-Rechnung nach EN 16931 (UN/CEFACT CII D16B), Profil XRechnung 3.0 bzw. ZUGFeRD/Factur-X EN 16931.
    Pflicht für Rechnungen an Unternehmen ab 1.1.2025 (Empfang), Ausstellung ab 1.1.2027 bei Vorjahresumsatz > 800.000 € (§ 27 Abs. 38 UStG). */
 function splitOrt(o){const m=String(o||'').trim().match(/^(\d{4,5})\s+(.*)$/);return m?{plz:m[1],ort:m[2]}:{plz:'',ort:String(o||'').trim()}}
+/* Pflichtangabe nach § 14 UStG: vollständige Anschrift des Empfängers. Ohne sie keine Rechnung. */
+function reProblems(v){const k=v.kunde||{},P=[];if(!String(k.strasse||'').trim()||!String(k.plz||'').trim()||!String(k.ort||'').trim())P.push('Anschrift des Kunden fehlt (Straße, PLZ und Ort). Sie ist Pflicht auf jeder Rechnung. Unter Kunden ergänzen, sie wird dann hier übernommen.');if(!kName(k))P.push('Name des Kunden fehlt.');return P}
 function xmlProblems(v){const k=v.kunde,P=[],fo=splitOrt(FIRMA.ort);
   if(!/^DE\d{9}$/.test(String(FIRMA.ustid||'').replace(/\s/g,'')))P.push('Eigene USt-IdNr. fehlt oder ist ungültig (Einstellungen).');
   if(!fo.plz)P.push('Eigene Postleitzahl fehlt.');
@@ -2495,7 +2513,7 @@ function viewPlanung(){
   const sites=S.baustellen.slice().sort((a,b)=>a.von<b.von?-1:1).map(b=>{
     const fr=b.team.filter(x=>x.status==='frage').length,done=b.bis<t;
     return `<article class="panel site"><div class="sitehead"><span class="dot c${b.farbe%5}"></span><b>${esc(b.name)}</b>${done?'<span class="chip">abgeschlossen</span>':''}</div>
-    <div class="muted">${esc(b.ort)} · ${dfmt(b.von)} – ${dfmt(b.bis)}</div>
+    <div class="muted">${b.ort?esc(b.ort)+' · ':''}${dfmt(b.von)} – ${dfmt(b.bis)}</div>
     <div>${b.team.length} von ${b.bedarf} eingeplant ${b.team.length<b.bedarf?`<span class="pill s-warn">${b.bedarf-b.team.length} fehlt</span>`:''} ${fr?`<span class="pill s-crit">${fr} Rückfrage</span>`:''}</div>
     <div class="teamline">${b.team.map(x=>`<span class="chip">${MARK[x.status]} ${esc(MA(x.mid).name)}</span>`).join('')||'<span class="muted">Noch niemand eingeplant</span>'}</div>
     <div><button class="btn small" data-act="openBs" data-id="${b.id}">Öffnen</button></div></article>`}).join('');
@@ -2544,7 +2562,7 @@ function viewBaustelle(b){
     </div>
     <div>
       <section class="panel"><h3>Wer passt am besten?</h3><p class="muted" style="margin:-4px 0 8px;font-size:.85rem">Sortiert nach Qualifikation, Entfernung, Auslastung und Verfügbarkeit.</p>
-        ${rk?`<ul class="rank">${rk}</ul>`:'<p class="muted">Alle Mitarbeiter sind eingeplant.</p>'}</section>
+        ${rk?`<ul class="rank">${rk}</ul>`:S.mitarbeiter.length?'<p class="muted">Alle Mitarbeiter sind eingeplant.</p>':'<p class="muted">Noch keine Mitarbeiter angelegt. Lege dein Team unter <button class="linkbtn" data-act="nav" data-v="mitarbeiter">Mitarbeiter</button> an, dann erscheinen hier Vorschläge.</p>'}</section>
       ${prognosePanel(b)}${checkPanel(b)}${bsExtraPanel(b)}${fzAssign(b)}${ordnerPanel(b)}<section class="panel"><h3>Kosten dieser Baustelle</h3>
         ${bl.length?`<div class="thumbs">${bl.map(x=>`<img src="${receiptImg(x)}" alt="Beleg ${esc(x.haendler)}" title="${esc(x.kat+' · '+eur(x.betrag))}">`).join('')}</div>${katSum(bl)}`:'<p class="muted" style="margin:0">Noch keine Belege.</p>'}
         ${S.eing.filter(x=>x.baustelle===b.id).length?`<p class="label" style="margin:16px 0 6px">Rechnungen</p><ul class="bsl">${S.eing.filter(x=>x.baustelle===b.id).map(x=>`<li>${esc(x.lieferant)}: ${eur(x.betrag)}</li>`).join('')}</ul>`:''}${mat.length?`<p class="label" style="margin:16px 0 6px">Material aus dem Lager</p><ul class="bsl">${mat.map(x=>{const a=S.lager.artikel.find(z=>z.id===x.aid)||{name:'?',einheit:''};return `<li>${fmtN(-x.menge)} ${esc(a.einheit)} ${esc(a.name)}</li>`}).join('')}</ul>`:''}</section>
@@ -2868,12 +2886,12 @@ function renderApp(){
   if(tab==='einsaetze'){
     body=myB.length?myB.map(b=>{const x=b.team.find(z=>z.mid===m.id),conv=x.msgs.slice(1).slice(-3);
       return `<article class="acard"><div class="rcl"><b>${esc(b.name)}</b>${teamPill(x.status)}</div>
-      <dl class="kv"><dt>Wann</dt><dd>${dfmt(b.von)} – ${dfmt(b.bis)}, ${esc(b.beginn)} Uhr</dd>${b.abfahrt?`<dt>Abfahrt</dt><dd>${dfmt(b.von)}, ${esc(b.abfahrt)} Uhr, ${esc(b.abfahrtOrt||'Firmenhof')}</dd>`:''}${b.maschine?`<dt>Maschine</dt><dd>${esc(b.maschine)}</dd>`:''}<dt>Wo</dt><dd>${esc(b.adresse)}</dd><dt>Treffpunkt</dt><dd>${esc(b.treffpunkt)||'–'}</dd>${b.hotel?`<dt>Hotel</dt><dd>${esc(b.hotel)}</dd>`:''}<dt>Fahrzeug</dt><dd>${esc(b.fahrzeug)||'–'}</dd><dt>Vor Ort</dt><dd>${esc(b.kontakt)||'–'}</dd>${b.hinweise?`<dt>Hinweis</dt><dd>${esc(b.hinweise)}</dd>`:''}</dl>
+      <dl class="kv"><dt>Wann</dt><dd>${dfmt(b.von)} – ${dfmt(b.bis)}, ${esc(b.beginn)} Uhr</dd>${b.abfahrt?`<dt>Abfahrt</dt><dd>${dfmt(b.von)}, ${esc(b.abfahrt)} Uhr, ${esc(b.abfahrtOrt||'Firmenhof')}</dd>`:''}${b.maschine?`<dt>Maschine</dt><dd>${esc(b.maschine)}</dd>`:''}<dt>Wo</dt><dd>${esc(b.adresse)||'–'}</dd><dt>Treffpunkt</dt><dd>${esc(b.treffpunkt)||'–'}</dd>${b.hotel?`<dt>Hotel</dt><dd>${esc(b.hotel)}</dd>`:''}<dt>Fahrzeug</dt><dd>${esc(b.fahrzeug)||'–'}</dd><dt>Vor Ort</dt><dd>${esc(b.kontakt)||'–'}</dd>${b.hinweise?`<dt>Hinweis</dt><dd>${esc(b.hinweise)}</dd>`:''}</dl>
       ${conv.length?`<div class="thread">${conv.map(g=>`<div class="bub ${g.von==='ma'?'buero':'ma'}">${esc(g.text)}<time>${g.von==='ma'?'Du':'Büro'} · ${dfmt(g.t.slice(0,10))}</time></div>`).join('')}</div>`:''}
       ${appSafety(b,m)}${appCheck(b)}${appExtra(b,m)}
       ${x.status==='gesendet'||x.status==='frage'?`<div class="inrow"><button class="btn small primary" data-act="appOk" data-id="${b.id}">OK, passt</button></div><div class="inrow"><input id="app-q-${b.id}" placeholder="Frage ans Büro …" aria-label="Frage ans Büro"><button class="btn small" data-act="appAsk" data-id="${b.id}">Senden</button></div>`:''}</article>`}).join(''):'<p class="muted">Keine Einsätze.</p>';body+=appAufgaben(m);body=appUnterweisung(m)+appTacho(m)+body;
   }else if(tab==='besichtigung'){
-    body=myBes.length?myBes.map(v=>`<article class="acard"><b>${esc(kName(v.kunde))}: ${esc(v.objekt)}</b><dl class="kv"><dt>Termin</dt><dd>${dfmt(v.bes.datum)}, ${esc(v.bes.zeit)} Uhr</dd><dt>Adresse</dt><dd>${esc(v.kunde.strasse)}, ${esc(v.kunde.plz)} ${esc(v.kunde.ort)}</dd><dt>Kontakt</dt><dd>${esc(v.kunde.name)} · ${esc(v.kunde.tel)}</dd></dl>
+    body=myBes.length?myBes.map(v=>`<article class="acard"><b>${esc(kName(v.kunde))}: ${esc(v.objekt)}</b><dl class="kv"><dt>Termin</dt><dd>${dfmt(v.bes.datum)}, ${esc(v.bes.zeit)} Uhr</dd><dt>Adresse</dt><dd>${esc(v.kunde.strasse)}, ${esc(v.kunde.plz)} ${esc(v.kunde.ort)}</dd><dt>Kontakt</dt><dd>${joinDot(v.kunde.name,v.kunde.tel)||'–'}</dd></dl>
       ${v.ki&&v.ki.fehlend.length?`<div class="notice warn"><b>Bitte vor Ort klären</b>${esc(v.ki.fehlend.join(', '))}</div>`:''}
       <p class="hint" style="margin:0">Kundendaten nur für diesen Termin nutzen und nicht weitergeben. ${esc(FOTO_HINWEIS)}</p>
       ${protForm(v,'ap')}<div><button class="btn primary" data-act="protSave" data-id="${v.id}" data-pre="ap">Protokoll senden</button></div></article>`).join(''):'<p class="muted">Keine Besichtigung geplant.</p>';
@@ -2959,7 +2977,7 @@ function act(a,b,e){
       save();openV(nid);return}
     /* Freigaben */
     case 'gotoOut':ui.outFocus=id;go('freigaben');{const el=document.getElementById('out-'+id);if(el)el.scrollIntoView()}return;
-    case 'outOk':{const o=S.outbox.find(z=>z.id===id);approveOut(o,document.getElementById('ot-'+id).value);ui.outMsg=null;save();render();if(isMail(o.an)){if(SRV.on&&SRV.smtp)srvMail(o);else openMail(o.an,o.betreff,o.text)}return}
+    case 'outOk':{const o=S.outbox.find(z=>z.id===id);{const ov=o&&o.typ==='Rechnung'&&o.vid?byId(o.vid):null,P=ov?reProblems(ov):[];if(P.length){ui.outMsg={ok:false,block:true,id:o.id,t:'Rechnung nicht freigegeben: '+P.join(' ')};render();return}}approveOut(o,document.getElementById('ot-'+id).value);ui.outMsg=null;save();render();if(isMail(o.an)){if(SRV.on&&SRV.smtp)srvMail(o);else openMail(o.an,o.betreff,o.text)}return}
     case 'outMailto':{const o=S.outbox.find(z=>z.id===id);if(o)openMail(o.an,o.betreff,o.text);ui.outMsg=null;render();return}
     case 'outNo':{const o=S.outbox.find(z=>z.id===id);o.status='verworfen';o.gesendet=stamp();const w=o.vid?byId(o.vid):null;if(w&&o.typ==='Rechnung')w.reEntwurf=false;if(w)addLog(w,o.typ+'-Entwurf verworfen');save();render();return}
     /* Vorgang */
@@ -2975,11 +2993,11 @@ function act(a,b,e){
     case 'vKundeOk':v.ausf.kundeOk=true;addLog(v,'Kunde hat bauseitige Leistungen bestätigt');save();render();return;
     case 'vMkBs':{const k=v.kunde,a=v.ausf;let n=S.baustellen.length+1,bid;do{bid='B-'+String(n++).padStart(2,'0')}while(BS(bid));
       if(!a.von){a.von=addDays(today(),7);a.bis=addDays(today(),8)}
-      S.baustellen.push({id:bid,name:v.objekt+' · '+kName(k),kurz:String(v.objekt).split(/[\s,]+/)[0].slice(0,12),ort:ORTE[k.ort]?k.ort:'Musterstadt',adresse:[k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '),von:a.von,bis:a.bis,beginn:'07:00',treffpunkt:'Direkt vor Ort',bedarf:2,skills:['Strahlen','Vorarbeiter'],hotel:'',fahrzeug:'',kontakt:k.name+(k.tel?', '+k.tel:''),hinweise:a.bauseits.length?'Bauseits: '+a.bauseits.map(x=>BAUSEITS[x].split(' (')[0]).join(', '):'',vorgang:v.id,farbe:S.baustellen.length,team:[]});
+      S.baustellen.push({id:bid,name:v.objekt+' · '+kName(k),kurz:String(v.objekt).split(/[\s,]+/)[0].slice(0,18),ort:String(k.ort||''),adresse:[k.strasse,(k.plz+' '+k.ort).trim()].filter(Boolean).join(', '),von:a.von,bis:a.bis,beginn:'07:00',treffpunkt:'Direkt vor Ort',bedarf:2,rapportPflicht:true,skills:[skillFuer(v.leistung),'Vorarbeiter'],hotel:'',fahrzeug:'',kontakt:[k.name,k.tel].filter(Boolean).join(', '),hinweise:a.bauseits.length?'Bauseits: '+a.bauseits.map(x=>BAUSEITS[x].split(' (')[0]).join(', '):'',vorgang:v.id,farbe:S.baustellen.length,team:[]});
       a.bid=bid;addLog(v,'Einsatz '+bid+' in der Planung angelegt');{const pid=ensureProjekt(v);if(pid){BS(bid).projekt=pid;PJ(pid).bids.push(bid)}}save();ui.bs=bid;go('baustelle');return}
     case 'vStart':v.status=5;if(v.typ!=='Baustelle'&&!S.lager.kundenware.some(w=>w.vid===v.id))S.lager.kundenware.push({vid:v.id,text:(v.menge?v.menge+' ':'')+v.objekt,platz:'Halle, Eingangsfläche',ein:today(),aus:null});addLog(v,v.typ==='Baustelle'?'Ausführung gestartet':'Wareneingang gebucht, Bearbeitung gestartet');save();render();return;
     case 'vFertig':v.status=6;v.nr.LS=nextNr('LS');v.dat.LS=today();addLog(v,(v.typ==='Baustelle'?'Abnahmeprotokoll ':'Lieferschein ')+v.nr.LS+' erstellt');ui.doc='LS';save();render();return;
-    case 'vReOut':v.reEntwurf=true;createOut(v,'Rechnung',{von:'Büro'});save();render();return;
+    case 'vReOut':if(reProblems(v).length){render();return}v.reEntwurf=true;createOut(v,'Rechnung',{von:'Büro'});save();render();return;
     case 'appGo':ui.appMid=v.bes.mid;ui.appTab='besichtigung';ui.appToast='';setMode('app');return;
     case 'protSave':{const pre=b.dataset.pre,p=readProt(pre);if(!p.flaeche){alertIn(pre,'Bitte die Fläche eintragen.');return}
       v.bes.prot=p;v.flaeche=p.flaeche;v.untergrund=p.untergrund;v.pos=calcPos(p,S.settings).pos;v.status=3;v.nr.AN=v.nr.AN||nextNr('AN');v.dat.AN=today();
@@ -3012,8 +3030,8 @@ function act(a,b,e){
     case 'rkNeu':{const r=S.reklamationen.find(x=>x.id===id);if(!r)return;r.entwurf='';save();render();return}
     case 'aiAufmass':aiAufmass(v);return;
     case 'aufmassApply':aufmassApply(v);return;
-    case 'docTxt':saveFile((val+'-'+(v.nr[val]||v.id)+'.txt').replace(/[^\w.\-]/g,'_'),docText(v,val));return;
-    case 'docPdf':ui.docHint='PDF wird erstellt …';render();makePdf(v,val).then(bl=>saveFile((val+'-'+(v.nr[val]||v.id)+'.pdf').replace(/[^\w.\-]/g,'_'),bl)).catch(()=>{ui.docHint='PDF geht gerade nicht. Bitte „Als Textdatei“ nutzen.';render()});return;
+    case 'docTxt':saveFile((docDatei(v,val)+'.txt').replace(/[^\w.\-]/g,'_'),docText(v,val));return;
+    case 'docPdf':ui.docHint='PDF wird erstellt …';render();makePdf(v,val).then(bl=>saveFile((docDatei(v,val)+'.pdf').replace(/[^\w.\-]/g,'_'),bl)).catch(()=>{ui.docHint='PDF geht gerade nicht. Bitte „Als Textdatei“ nutzen.';render()});return;
     case 'copycsv':copyEl(document.getElementById('csvpre'),b);return;
     case 'zahlung':payNow(v);return;
     case 'einWa':{const l=EIN.last;if(l&&l.tel)openLink('https://wa.me/'+telIntl(l.tel)+'?text='+encodeURIComponent(l.text));return}
@@ -3030,7 +3048,7 @@ function act(a,b,e){
       (v.storniert=v.storniert||[]).push(x);
       delete v.nr.RE;delete v.dat.RE;delete v.dat.faellig;v.status=6;v.reEntwurf=false;
       addLog(v,'Rechnung '+x.zuRE+' storniert mit Stornorechnung '+x.nr+' ('+x.grund+')');
-      const k=v.kunde;createOut(v,'Stornorechnung',{von:'Büro',betreff:'Stornorechnung '+x.nr+' zu Rechnung '+x.zuRE,text:'Guten Tag '+(k.name||'')+',\n\nunsere Rechnung '+x.zuRE+' vom '+dfmt(x.zuDat)+' heben wir mit der beigefügten Stornorechnung '+x.nr+' auf. Grund: '+x.grund+'. Eine korrigierte Rechnung erhalten Sie gesondert.\n\nMit freundlichen Grüßen\n'+FIRMA.name+'\nTel. '+FIRMA.tel+'\n\nAnhang: Stornorechnung_'+x.nr+'.pdf'+(k.typ==='Firma'?' und Stornorechnung_'+x.nr+'.xml':'')});
+      const k=v.kunde;createOut(v,'Stornorechnung',{von:'Büro',betreff:'Stornorechnung '+x.nr+' zu Rechnung '+x.zuRE,text:anredeK(k)+'\n\nunsere Rechnung '+x.zuRE+' vom '+dfmt(x.zuDat)+' heben wir mit der beigefügten Stornorechnung '+x.nr+' auf. Grund: '+x.grund+'. Eine korrigierte Rechnung erhalten Sie gesondert.\n\nMit freundlichen Grüßen\n'+FIRMA.name+'\nTel. '+FIRMA.tel+'\n\nAnhang: Stornorechnung_'+x.nr+'.pdf'+(k.typ==='Firma'?' und Stornorechnung_'+x.nr+'.xml':'')});
       ui.stArm=null;ui.stOk=false;ui.stGrund='';ui.stErr='';ui.doc='ST'+(v.storniert.length-1);save();render();return}
     /* Einsatzplanung */
     case 'openBs':ui.bs=id;go('baustelle');return;
@@ -3108,7 +3126,7 @@ function act(a,b,e){
     case 'prognOk':{const s=BS(id),p=s.prognose,neu=addDays(s.bis,p.delta);if(neu>=s.von)s.bis=neu;p.uebernommen=true;
       hotelsOf(s).forEach(h=>{h.bis=addDays(h.bis,p.delta);h.aenderung=(p.delta>0?'Beim Hotel um 1 Nacht verlängern':'Beim Hotel 1 Nacht stornieren')+', neue Abreise '+dfmt(h.bis)});
       s.team.forEach(x=>{const m=MA(x.mid),txt=tx(m,'planneu',{b:s.name,d:dfmt(s.bis)});x.msgs.push({von:'buero',t:stamp(),text:txt});wchatOf(m).push({von:'ki',t:stamp(),text:txt})});
-      const v=s.vorgang&&byId(s.vorgang);if(v){if(v.ausf)v.ausf.bis=s.bis;createOut(v,'Nachricht',{betreff:'Neuer Fertigstellungstermin: '+v.objekt,text:'Guten Tag '+v.kunde.name+',\n\nkurze Info zu Ihrer Baustelle „'+v.objekt+'“: Die Arbeiten werden voraussichtlich am '+dfmt(s.bis)+' abgeschlossen, '+(p.delta>0?'einen Tag später':'einen Tag früher')+' als geplant.\n\nMit freundlichen Grüßen\n'+FIRMA.name,von:'KI'});addLog(v,'Fertigstellung geändert auf '+dfmt(s.bis))}
+      const v=s.vorgang&&byId(s.vorgang);if(v){if(v.ausf)v.ausf.bis=s.bis;createOut(v,'Nachricht',{betreff:'Neuer Fertigstellungstermin: '+v.objekt,text:anredeK(v.kunde)+'\n\nkurze Info zu Ihrer Baustelle „'+v.objekt+'“: Die Arbeiten werden voraussichtlich am '+dfmt(s.bis)+' abgeschlossen, '+(p.delta>0?'einen Tag später':'einen Tag früher')+' als geplant.\n\nMit freundlichen Grüßen\n'+FIRMA.name,von:'KI'});addLog(v,'Fertigstellung geändert auf '+dfmt(s.bis))}
       addKi('Plan für '+s.name+' angepasst: Ende '+dfmt(s.bis)+', Team informiert'+(hotelsOf(s).length?', Hotel-Änderung vorgemerkt':'')+(v?', Kundeninfo liegt in den Freigaben':''));save();render();return}
     case 'fertigFrage':{const t=today();let n=0;S.wpend=S.wpend||{};S.baustellen.filter(b=>b.trupp&&b.bis>=t&&b.von<=addDays(t,3)).forEach(b=>{const tr=TR(b.trupp);if(!tr)return;const m=MA(tr.leiter);wchatOf(m).push({von:'ki',t:stamp(),text:tx(m,'fertigfrage',{b:b.name,d:dfmt(b.bis)})});S.wpend[m.id]={typ:'fertig',bid:b.id};n++});addKi(n+' Truppleiter per WhatsApp gefragt, ob ihre Baustelle planmäßig fertig wird');save();render();return}
     case 'fzFrei':{const s=BS(id);if(fzOf(s).some(f=>fzWorst(f)==='crit'))return;s.freigabe={by:curUser().name,t:stamp()};addKi('Fahrzeuge für '+s.name+' freigegeben von '+curUser().name);save();render();return}
@@ -3121,7 +3139,7 @@ function act(a,b,e){
     case 'leadWv':{const l=S.leads.find(x=>x.id===id);l.wv=addDays(today(),30);if(l.status==='neu')l.status='kontaktiert';save();render();return}
     case 'leadVorgang':{const l=S.leads.find(x=>x.id===id),nid=nextNr('V');const nv={id:nid,status:0,typ:'Baustelle',quelle:l.quelle,beispiel:false,kunde:{typ:'Firma',firma:l.firma,name:l.kontakt,mail:'',tel:l.tel,strasse:'',plz:'',ort:'',ustid:''},objekt:'Anfrage aus dem Vertrieb',leistung:'',untergrund:'',flaeche:'',menge:'',masse:'',ziel:'',termin:'',notiz:l.notiz,fotos:[],pos:[],nr:{},dat:{V:today()},log:[{t:today(),x:'Aus dem Vertrieb angelegt ('+l.quelle+')'}],zahlung:null,ki:null,bes:null,ausf:null,antworten:[],angebotGesendet:false,reEntwurf:false};
       S.vorgaenge.push(nv);upsertKunde(nv,false,'Büro');ensureProjekt(nv);l.vid=nid;l.status='Angebot';save();openV(nid);return}
-    case 'mahnung':{const s=sums(v);createOut(v,'Nachricht',{betreff:'Zahlungserinnerung '+v.nr.RE,text:'Guten Tag '+v.kunde.name+',\n\nsicher ist es Ihrer Aufmerksamkeit entgangen: Unsere Rechnung '+v.nr.RE+' vom '+dfmt(v.dat.RE)+' über '+eur(s.brutto)+' war am '+dfmt(v.dat.faellig)+' fällig. Bitte überweisen Sie den Betrag in den nächsten 7 Tagen.\n\nMit freundlichen Grüßen\n'+FIRMA.name,von:'KI'});save();go('freigaben');return}
+    case 'mahnung':{const s=sums(v);createOut(v,'Nachricht',{betreff:'Zahlungserinnerung '+v.nr.RE,text:anredeK(v.kunde)+'\n\nsicher ist es Ihrer Aufmerksamkeit entgangen: Unsere Rechnung '+v.nr.RE+' vom '+dfmt(v.dat.RE)+' über '+eur(s.brutto)+' war am '+dfmt(v.dat.faellig)+' fällig. Bitte überweisen Sie den Betrag in den nächsten 7 Tagen.\n\nMit freundlichen Grüßen\n'+FIRMA.name,von:'KI'});save();go('freigaben');return}
     case 'stAdd':{const q=gvv('st-neu');if(!q)return;S.steuerfragen.push({id:'S-'+Date.now().toString(36),frage:q,status:'offen'});save();render();return}
     case 'stDone':{S.steuerfragen.find(x=>x.id===id).status='beantwortet';save();render();return}
     /* Posteingang, Kunden, Sicherung */
@@ -3270,7 +3288,7 @@ document.addEventListener('submit',e=>{
   if(fid==='peform'){const p=PJ(ui.ofold);if(!p)return;if(!gv('pe-von')||!gv('pe-bis')||gv('pe-bis')<gv('pe-von')){document.getElementById('pe-err').textContent='Bitte den Zeitraum prüfen.';return}
     const prev=(p.bids||[]).map(BS).filter(Boolean).slice(-1)[0],v=(p.vids||[]).map(byId).filter(Boolean)[0],tr=TR(gv('pe-trupp'));
     let n=S.baustellen.length+1,bid;do{bid='B-'+String(n++).padStart(2,'0')}while(BS(bid));
-    const nb={id:bid,name:p.name+': '+(gv('pe-leistung')||'Einsatz'),kurz:p.name.slice(0,14),ort:ORTE[p.ort]?p.ort:'Musterstadt',adresse:prev?prev.adresse:(v?[v.kunde.strasse,(v.kunde.plz+' '+v.kunde.ort).trim()].filter(Boolean).join(', '):p.ort),von:gv('pe-von'),bis:gv('pe-bis'),beginn:'07:00',abfahrt:'05:30',abfahrtOrt:'Firmenhof',treffpunkt:prev?prev.treffpunkt:'Direkt vor Ort',maschine:'',leistung:gv('pe-leistung'),bedarf:tr?tr.mids.length:2,skills:['Strahlen'],hotel:'',fahrzeug:'',kontakt:prev?prev.kontakt:(v?v.kunde.name+(v.kunde.tel?', '+v.kunde.tel:''):''),hinweise:'',vorgang:v?v.id:'',farbe:S.baustellen.length,team:[],check:DEFAULT_CHECK.map(x=>({t:x,ok:false})),checkDone:null,abgefahren:null,trupp:tr?tr.id:'',rapportPflicht:true,projekt:p.id,fahrzeuge:[]};
+    const nb={id:bid,name:p.name+': '+(gv('pe-leistung')||'Einsatz'),kurz:p.name.slice(0,14),ort:String(p.ort||''),adresse:prev?prev.adresse:(v?[v.kunde.strasse,(v.kunde.plz+' '+v.kunde.ort).trim()].filter(Boolean).join(', '):p.ort),von:gv('pe-von'),bis:gv('pe-bis'),beginn:'07:00',abfahrt:'05:30',abfahrtOrt:'Firmenhof',treffpunkt:prev?prev.treffpunkt:'Direkt vor Ort',maschine:'',leistung:gv('pe-leistung'),bedarf:tr?tr.mids.length:2,skills:['Strahlen'],hotel:'',fahrzeug:'',kontakt:prev?prev.kontakt:(v?v.kunde.name+(v.kunde.tel?', '+v.kunde.tel:''):''),hinweise:'',vorgang:v?v.id:'',farbe:S.baustellen.length,team:[],check:DEFAULT_CHECK.map(x=>({t:x,ok:false})),checkDone:null,abgefahren:null,trupp:tr?tr.id:'',rapportPflicht:true,projekt:p.id,fahrzeuge:[]};
     if(tr)tr.mids.forEach(mid=>nb.team.push({mid,status:'entwurf',msgs:[]}));
     S.baustellen.push(nb);p.bids.push(bid);addKi('Einsatz „'+nb.name+'“ im Ordner '+p.name+' geplant'+(tr?' mit '+tr.name:''));save();ui.bs=bid;go('baustelle');return}
   if(fid==='tachoform'){const mid=gv('tf-m'),m=MA(mid),datum=gv('tf-d')||today();
@@ -3374,7 +3392,7 @@ init(false);fromHash();
 if(!EMBED&&ui.mode==='buero'&&/^https?:$/.test(location.protocol)){const m=location.hash.match(/^#buero\/([^/]+)(?:\/(.+))?/);location.replace('./'+(m?'#/'+(m[1]==='vorgang'?'bearbeiten':m[1])+(m[2]?'/'+m[2]:''):''));return}
 render();
 /* ---------- Server-Modus: läuft das Programm auf dem eigenen Server (Docker), werden die Daten dort gespeichert ---------- */
-function srvBadge(){if(EMBED){embPost({typ:'sync',text:SRV.status||'',user:SRV.user||''});return}let el=document.getElementById('srvbadge');if(!SRV.on){if(el)el.remove();return}
+function srvBadge(){if(EMBED){embPost({typ:'sync',text:SRV.status||'',user:SRV.user||''});return}let el=document.getElementById('srvbadge');document.documentElement.classList.toggle('mit-badge',!!SRV.on);if(!SRV.on){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='srvbadge';el.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 14px;font-size:.8rem;display:flex;gap:8px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.08)';document.body.appendChild(el)}
   el.innerHTML=`<span style="color:${/Fehler|offline|Konflikt/.test(SRV.status)?'var(--crit)':'var(--ok)'}">●</span><span>${esc(SRV.user||'nicht angemeldet')} · ${esc(SRV.status||'Server')}</span>${SRV.user?'<button class="btn small" id="srv-out" type="button">Abmelden</button>':''}`;
   const b=document.getElementById('srv-out');if(b)b.onclick=srvLogout}
@@ -3394,7 +3412,7 @@ function srvFill(d){return d&&d.nurMitarbeiter?Object.assign(emptyState(),d):d}
 async function srvPull(){SRV.status='lädt …';srvBadge();
   try{const r=await fetch('api/state/'+encodeURIComponent(FIRMA.id),{credentials:'same-origin'});if(r.status===401){SRV.user='';srvBadge();srvLogin('Sitzung abgelaufen. Bitte neu anmelden.');return}
     const j=await r.json();SRV.ver[FIRMA.id]=j.version||0;
-    if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=srvFill(j.data);migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
+    if(j.data){SRV.base[FIRMA.id]=JSON.stringify(j.data);S=srvFill(j.data);MIG_DIRTY=false;migrate();try{localStorage.setItem(keyOf(),JSON.stringify(S))}catch(e){}if(MIG_DIRTY){MIG_DIRTY=false;setTimeout(save,0)}SRV.status='gespeichert'}else{SRV.status='erste Speicherung …';await srvPush()}
     if(!SRV.hashOk){SRV.hashOk=true;fromHash()}render()}catch(e){SRV.status='offline, speichert lokal'}srvBadge()}
 async function srvPush(){if(!SRV.on||!SRV.user)return;if(SRV.busy){SRV.again=true;return}SRV.busy=true;SRV.status='speichert …';srvBadge();const fid=FIRMA.id,sent=JSON.stringify(S);
   try{const r=await fetch('api/state/'+encodeURIComponent(fid),{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({data:JSON.parse(sent),version:SRV.ver[fid]||0})});const j=await r.json().catch(()=>({}));

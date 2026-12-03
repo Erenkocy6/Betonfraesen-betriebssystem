@@ -25,8 +25,18 @@ function KundeSheet({ k, onClose }: { k: Any; onClose: () => void }) {
   const vs = (S.vorgaenge || []).filter((v: Any) => v.kid === k.nr || (k.mail && v.kunde?.mail?.toLowerCase() === String(k.mail).toLowerCase()))
   const umsatz = vs.filter((v: Any) => v.nr?.RE).reduce((a: number, v: Any) => a + sums(v, S.settings.mwst).netto, 0)
   const save = () => {
-    update(S => { const c = (S.kunden || []).find((x: Any) => kid(x) === kid(k)); if (c) Object.assign(c, f) })
-    toast.success('Kunde gespeichert'); onClose()
+    let n = 0
+    update(S => {
+      const c = (S.kunden || []).find((x: Any) => kid(x) === kid(k)); if (c) Object.assign(c, f)
+      // Offene Vorgänge bekommen die neuen Kontaktdaten. Gestellte Rechnungen bleiben, wie sie sind (festgeschrieben).
+      const felder = ['typ', 'firma', 'name', 'tel', 'mail', 'strasse', 'plz', 'ort', 'ustid', 'bau13b']
+      ;(S.vorgaenge || []).forEach((v: Any) => {
+        if (v.nr?.RE || !v.kunde) return
+        if (v.kid !== k.nr && !(k.mail && v.kunde.mail?.toLowerCase() === String(k.mail).toLowerCase())) return
+        felder.forEach(x => { if (f[x] !== undefined) v.kunde[x] = f[x] }); n++
+      })
+    })
+    toast.success('Kunde gespeichert', n ? { description: n === 1 ? 'Auch im offenen Vorgang übernommen.' : `Auch in ${n} offenen Vorgängen übernommen.` } : undefined); onClose()
   }
   const inp = (key: string, label: string, props: React.ComponentProps<'input'> = {}) => <Field label={label} htmlFor={'k-' + key}><Input id={'k-' + key} value={f[key] || ''} onChange={e => set(key, e.target.value)} {...props} /></Field>
   return <SheetContent title={kName(k)} description={`${k.nr || ''} · ${k.status || 'Interessent'} seit ${dfmt(k.seit)}`} className="max-w-lg">
